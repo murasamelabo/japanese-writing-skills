@@ -1,0 +1,35 @@
+# 依頼：Tobira の OIDC ガイドの書き上げ直後のレビュー
+
+書き手が書き上げた文書から、点検スクリプトでは拾えない問題を検出してください。あなたは書き手ではありません。直すのは書き手なので、文書は編集しないでください。
+
+## 先に読むもの
+
+1. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/self-review.md`（6 つの回と拾い方。この依頼の本体）
+2. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/reviewer-rules.md` の第 1〜3 節（してよいこと、根拠、重さ）
+3. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/output-format.md` の第 1 節（指摘の形）
+4. 判断の基準：`/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/references/plain-ja-and-terminology.md` の第 1 節と第 3 節、`accuracy-and-sources.md` の第 6.1 節と第 9 節、`hands-on-and-verification.md` の第 9 節
+
+## 対象
+
+- 文書：`/home/user/japanese-writing-skills/evals/2026-11-29-tobira/with-skill/oidc-guide.md`
+- 一次資料（仕様書・設計メモを含む）：`/home/user/japanese-writing-skills/evals/2026-11-29-tobira/spec.md`
+- 同じ事実を書いたほかの文書（なければ「なし」）：`なし`
+- 点検スクリプトの結果：`/home/user/japanese-writing-skills/evals/2026-11-29-tobira/post-write-review/check-output.txt`。候補は判定ではない。0 件でも、6 つの回は省かない。
+- 結果のファイル：`/home/user/japanese-writing-skills/evals/2026-11-29-tobira/post-write-review/oidc-guide.worklist.md`
+
+## 手順
+
+1. 作業表を作る：`python -I /home/user/japanese-writing-skills/.github/skills/tech-writing-ja/scripts/review_worklist.py /home/user/japanese-writing-skills/evals/2026-11-29-tobira/with-skill/oidc-guide.md --source /home/user/japanese-writing-skills/evals/2026-11-29-tobira/spec.md --out /home/user/japanese-writing-skills/evals/2026-11-29-tobira/post-write-review/oidc-guide.worklist.md`（関連の文書があれば `--related` で渡す）。
+2. self-review.md の 1〜6 回目を順に行い、作業表のすべての行の「判断」の欄を埋める。スクリプトが挙げない対象は、各回の拾い方で表に行を足す。
+3. 判断が `直す` の行のうち技術の内容や手順に関わるものは、作業表の後ろに、回ごとに `P1-01`、`P2-01`… と番号を付け、output-format.md の形で書く。根拠は、一次資料の箇所の引用、本文の別の箇所、スキルの基準の節のどれか。
+4. 終える前に `python -I /home/user/japanese-writing-skills/.github/skills/tech-writing-ja/scripts/review_worklist.py --check /home/user/japanese-writing-skills/evals/2026-11-29-tobira/post-write-review/oidc-guide.worklist.md` を流し、空の行がないことを確かめる。
+
+## 重さの目安
+
+- 高：一次資料にない値・条件を事実として書いている。読者がそのとおりに実装・実行すると誤る。
+- 中：だれの行為か分からない。手順がつながらない、権限が足りない。読者に要る形が欠けている。
+- 低：書き出し、前置き、略語の展開の要否、読者の呼び方、表記。
+
+## 報告
+
+結果のファイル（作業表）のパス、回ごとの行数と `直す` の件数、重さごとの件数、特に重要な点 3 つの題だけを返す。

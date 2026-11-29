@@ -1,0 +1,5 @@
+evals/2026-11-29-claude-duet/with-skill/blog.md: CLEAN
+
+SUMMARY (1 files, acronyms: list): requesterReply=0, thirdPartySource=0, editorialExcuse=0, labBehindScenes=0, metaFigure=0, figDisclaimer=0, previewOpen=0, declareOnly=0, keigo=0, lessonTone=0, bracketExpansion=0, touUsage=0, neg3x=0, mono4x=0, longSentence=0, memoEng=0, staleRef=0, unnatural=0, forbidden=0, unexpandedAcronyms=0, styleMixFiles=0, figTop2=0/0(0%)
+Every item is a candidate. Read each line before changing it.
+見直す候補: 0件（正誤や読みやすさの判定ではありません）

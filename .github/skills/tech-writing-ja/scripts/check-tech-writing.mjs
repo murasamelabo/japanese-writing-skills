@@ -10,6 +10,8 @@
 //   --acronyms A,B,C     replace the acronym list
 //   --acronyms auto      detect upper-case acronyms automatically (ignores acronymsIgnore and a built-in list)
 //   --forbid REGEX       a pattern that must not appear in the text (repeatable)
+//   --genre blog         technical blog post: lessonTone is not reported, and previewOpen is not
+//                        checked in the title and the first section (see references/blog.md)
 //   --json               print JSON instead of text
 //   --strict             exit code 1 when any item (other than the figTop2 ratio) is found
 //
@@ -38,20 +40,21 @@ const AUTO_IGNORE = [
 
 const args = process.argv.slice(2);
 const targets = [];
-const opt = { maxDetails: 40, config: null, acronyms: null, forbid: [], json: false, strict: false };
+const opt = { maxDetails: 40, config: null, acronyms: null, forbid: [], json: false, strict: false, genre: null };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--max-details' && args[i + 1]) opt.maxDetails = Number(args[++i]) || 40;
   else if (a === '--config' && args[i + 1]) opt.config = args[++i];
   else if (a === '--acronyms' && args[i + 1]) opt.acronyms = args[++i];
   else if (a === '--forbid' && args[i + 1]) opt.forbid.push(args[++i]);
+  else if (a === '--genre' && args[i + 1]) opt.genre = args[++i];
   else if (a === '--json') opt.json = true;
   else if (a === '--strict') opt.strict = true;
   else if (a === '-h' || a === '--help') { targets.length = 0; break; }
   else if (!a.startsWith('--')) targets.push(a);
 }
 if (!targets.length) {
-  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--json] [--strict]');
+  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog] [--json] [--strict]');
   process.exit(0);
 }
 
@@ -89,6 +92,7 @@ const SCR = cfg.screenPrefix ?? '画面';
 const REFS = new RegExp(`^##\\s+(?:${cfg.referencesHeading ?? '参考資料|参考文献|References'})\\s*$`, 'i');
 const TOC = new RegExp(`^(?:\\*\\*)?(?:${cfg.tocHeading ?? '目次'})(?:\\*\\*)?$|^#{2,3}\\s+(?:${cfg.tocHeading ?? '目次'})\\s*$`);
 const LONG = Number(cfg.longSentence) || 150;
+const BLOG = (opt.genre ?? cfg.genre) === 'blog';
 const forbidden = [...(cfg.forbidden ?? []), ...opt.forbid].map(s => {
   try { return new RegExp(s, 'i'); } catch { console.error(`bad --forbid/forbidden pattern ignored: ${s}`); return null; }
 }).filter(Boolean);
@@ -113,7 +117,7 @@ const RULES = {
   declareOnly: /(?:を|は)(?:区別します|分けて考えます|分けて扱います)。|とみなしません。/,
   // honorific / teaching tone in a technical text
   keigo: /いたします|させていただ|でございます/,
-  lessonTone: /しましょう|てみましょう|てみてください|ですね。|ますね。/,
+  lessonTone: /ましょう|てみてください|ですね。|ますね。/,
   // acronym expansion in full-width square brackets (［NTLM］); UI labels in ［…］ are not matched
   bracketExpansion: /(?<=[^\s>、。（(［\]])［[A-Z][A-Z0-9/-]{1,9}］/,
   // literal translations
@@ -190,7 +194,7 @@ for (const file of files) {
   }
 
   // ---- line rules
-  let inFence = false, inRefs = false, expectFigPara = false, afterHeading = false;
+  let inFence = false, inRefs = false, expectFigPara = false, afterHeading = false, headings = 0;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^\s*(`{3,}|~{3,})/.test(l)) { inFence = !inFence; continue; }
@@ -202,7 +206,7 @@ for (const file of files) {
 
     for (const rx of forbidden) if (rx.test(l)) hits.forbidden.push(L);
 
-    if (/^#{1,6}\s/.test(l)) { afterHeading = true; continue; }
+    if (/^#{1,6}\s/.test(l)) { afterHeading = true; headings++; continue; }
     if (new RegExp(`^\\*\\*${esc(FIG)}\\d+(?:-\\d+)?[a-z]?\\*\\*`).test(l) || new RegExp(`^!\\[${esc(FIG)}\\d`).test(l)) { expectFigPara = true; continue; }
 
     if (RULES.requesterReply.test(noCode)) hits.requesterReply.push(L);
@@ -225,14 +229,14 @@ for (const file of files) {
     const text = noCode.replace(/^\s*(?:[-*+] |\d+\. |> )/, '').replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1');
 
     if (RULES.keigo.test(text)) hits.keigo.push(L);
-    if (RULES.lessonTone.test(text)) hits.lessonTone.push(L);
+    if (!BLOG && RULES.lessonTone.test(text)) hits.lessonTone.push(L);
     if (RULES.declareOnly.test(text)) hits.declareOnly.push(L);
     for (const m of text.matchAll(/(.)等(?=[、。のをがはにでもと）\s]|$)/g)) {
       if (!TOU_OK.has(m[1])) { hits.touUsage.push(L); break; }
     }
 
     if (isProse) {
-      if (afterHeading) {
+      if (afterHeading && !(BLOG && headings <= 2)) {
         const first = sentences(text)[0] ?? '';
         if (RULES.previewOpen.test(first)) hits.previewOpen.push(L);
       }

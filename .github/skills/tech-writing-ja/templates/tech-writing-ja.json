@@ -9,5 +9,6 @@
   "referencesHeading": "参考資料|参考文献|References",
   "tocHeading": "目次",
   "guideLines": ["さらに詳しく：", "実機で確かめる：", "前提："],
-  "longSentence": 150
+  "longSentence": 150,
+  "genre": null
 }

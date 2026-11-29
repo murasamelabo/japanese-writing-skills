@@ -106,6 +106,70 @@ class TechWritingScripts(unittest.TestCase):
         result = subprocess.run(["node", str(SCRIPTS / "check-tech-writing.mjs"), str(self.doc), "--strict"], capture_output=True)
         self.assertEqual(result.returncode, 1)
 
+    def test_review_worklist_lists_targets_and_checks_judgements(self):
+        doc = self.dir / "guide.md"
+        doc.write_text(
+            "# ガイド\n\n## 1. はじめに\n\nこのガイドは開発者向けです。次の内容を順に説明します。\n\n"
+            "なお、v1 は終了しました。\n\n429 が返ったときは、数秒待ってから実行し直します。\n"
+            "Kakeru は、通知を再送します。\n\n`limit` と `data` を使います。\n\n"
+            "```json\n{ \"id\": \"spc_example01\", \"wrapper\": [] }\n```\n",
+            encoding="utf-8")
+        spec = self.dir / "spec.md"
+        spec.write_text("limit は 1〜100。id は spc_ で始まる。\n", encoding="utf-8")
+        table = self.dir / "worklist.md"
+        self.py("review_worklist.py", str(doc), "--source", str(spec), "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("`data`（一次資料に見つからない）", text)
+        self.assertIn("`wrapper`（一次資料に見つからない）", text)
+        self.assertNotIn("`limit`（", text)
+        self.assertIn("数秒待ってから実行し直します。", text)
+        self.assertNotIn("通知を再送します。 |", text)
+        self.assertIn("次の内容を順に説明します。", text)
+        self.assertIn("［段落の頭］なお、", text)
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        table.write_text(text.replace("|  |\n", "| OK |\n"), encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("種類のない OK", result.stdout)
+        table.write_text(text.replace("|  |\n", "| OK：システム |\n"), encoding="utf-8")
+        self.assertIn("すべて埋まって", self.py("review_worklist.py", "--check", str(table)))
+        bulk = "## 4 回目\n\n| # | 行 | 対象 | 判断 |\n|---|---|---|---|\n" + "".join(
+            f"| {n} | {n} | 文 {n} | OK：予告ではない |\n" for n in range(1, 6))
+        table.write_text(bulk, encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("一括で埋めた疑い", result.stdout)
+        other = self.dir / "other.md"
+        other.write_text("# 別\n", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), str(other), "--out", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 2)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_blog_genre_relaxes_lesson_tone_and_first_preview(self):
+        doc = self.dir / "blog.md"
+        doc.write_text("# 題\n\nこの記事では、例の使い方を紹介します。\n\n## 1. 使う\n\n一緒に試してみましょう。\n\n## 2. 詳しく\n\nここでは、設定を説明します。\n", encoding="utf-8")
+        tech = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))["summary"]
+        blog = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json", "--genre", "blog"))["summary"]
+        self.assertGreaterEqual(tech["lessonTone"], 1)
+        self.assertEqual(blog["lessonTone"], 0)
+        self.assertEqual(tech["previewOpen"], 2)
+        self.assertEqual(blog["previewOpen"], 1)
+
+    def test_review_worklist_blog_genre_adds_seventh_pass(self):
+        doc = self.dir / "blog.md"
+        doc.write_text("# これ1本で完全マスター\n\n効果は絶大でした。\n\n## 参考資料\n\n- https://example.com/a?utm_source=x\n", encoding="utf-8")
+        table = self.dir / "blog.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "blog", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目", text)
+        self.assertIn("［強い評価］効果は絶大でした。", text)
+        self.assertIn("［参考資料］https://example.com/a?utm_source=x", text)
+
 
 if __name__ == "__main__":
     unittest.main()

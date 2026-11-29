@@ -12,7 +12,8 @@
 | [reviewer-rules.md](reviewer-rules.md) | すべての担当 | 守ること、根拠、重さと判定、指摘しないもの、書き換え案の条件、担当がよく犯す誤り、終える前の自己点検 |
 | [output-format.md](output-format.md) | すべての担当、取りまとめ役 | 指摘の書き方、番号、結果のファイルと最後の報告の形、取りまとめの README の形 |
 | [examples.md](examples.md) | すべての担当 | 良い指摘と悪い指摘の例 |
-| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/technical.md)（技術の正しさ）、[structure.md](briefs/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/recheck.md)（修正後の確認） |
+| [self-review.md](self-review.md) | 書き手、書き上げ直後のレビューの担当 | 書き上げた直後に、機械で拾えないもの（仕様にない値、だれの行為か、手順のつながり、書き出し、読者に合った語、文書どうしの一致）を、6 つの回に分けて検出する手順 |
+| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/technical.md)（技術の正しさ）、[structure.md](briefs/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/recheck.md)（修正後の確認）、[post-write.md](briefs/post-write.md)（書き上げ直後のレビュー。self-review.md を担当に任せるとき） |
 | 文書のプロファイル | すべての担当 | 文書に固有の決まり（文体、構成の型、例示名、出してはいけない名前、指摘しないもの）。ひな形は [../templates/project-profile.md](../templates/project-profile.md) |
 
 ## 点検スクリプト
@@ -28,6 +29,7 @@
 | `python scripts/inventory_diff.py <旧版> <新版>` | 2 つの版の、アンカー・画像・キャプション・表・コード・参考資料・見出しの集合を比べ、なくなったものを出す（組み替えの後） |
 | `python scripts/code_objects.py <ファイル> [--from 見出し]` | コード ブロックが作る・変える・使う・消すオブジェクトを節の順に並べ、作る前の使用や消した後の使用の候補に印を付ける |
 | `python scripts/fill_brief.py <ブリーフ> <出力> KEY=値 …` | ブリーフの `{KEY}` の欄を埋める。埋め残しがあると止まる |
+| `python scripts/review_worklist.py <文書> --source <一次資料> --out <作業表>` | 書き上げ直後のレビューの作業表。機械で判定できない対象を、判断の欄つきで並べる。`--check <作業表>` は空の行があれば終了コード 1 |
 | `python <japanese-context-writing>/scripts/check_ja.py <ファイル> --include-lists --long 150`（使える環境で） | 日本語全般の候補（同じ文末の連続、否定の重なり、予告の前置き、機能動詞、長い文）。日本語の担当に渡す |
 
 Python のスクリプトは、ダウンロードしたファイルのあるフォルダーから実行しない、`-I` を付けて実行する（`python -I scripts/doc_stats.py …`）と安全です。
@@ -64,7 +66,22 @@ Python のスクリプトは、ダウンロードしたファイルのあるフ�
 
 ### 3. 担当を立てられないとき
 
-サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。
+サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。書き上げた直後のレビューは、書き手の自己点検（SKILL.md の手順 D、[self-review.md](self-review.md)）と、呼び出し側が別の新しい担当に [briefs/post-write.md](briefs/post-write.md) で行わせるレビューの 2 段です。エージェントに文書を書かせる側は、書く担当とレビューする担当を必ず分けて呼び出します（SKILL.md の「書く担当とレビューする担当を分ける」）。
+
+### 機械の点検とレビューの分担
+
+点検スクリプトは、決まった語の形（予告の決まり文句、図の断り書き、略語の未展開、文体の混在）を数えます。次のものは語の形では決まらないので、スクリプトの候補が 0 件でも、担当が本文から拾います。ブリーフの「見ること」と self-review.md に、拾い方を書いています。
+
+| 機械で拾えないもの | 拾う回・担当 |
+|---|---|
+| 仕様・一次資料にない値、推定のエラー条件、例のコードの中の値 | 技術（technical.md の手順 6）、self-review.md の 1 回目 |
+| 手順の値のつながり、権限の不足、一巡しない手順 | 実践（hands-on.md の手順 7）、self-review.md の 2 回目 |
+| だれの行為か（主語のない `〜します`、指示が説明に化けた文） | 日本語（japanese.md の「機械の点検が拾わないもの」）、self-review.md の 3 回目 |
+| 節の 2 文目以降の予告、段落の頭の前置き | 同上、self-review.md の 4 回目 |
+| 略語の展開の要否、読者の呼び方 | 同上、self-review.md の 5 回目 |
+| ガイドとリファレンスの食い違い | 構成（structure.md の手順 9）、self-review.md の 6 回目 |
+
+同じ種類の見落としが続いたら、まずこの表とブリーフの拾い方に足します。語の形で確実に拾えて誤検出が少ないものだけを、点検スクリプトに足します。
 
 ### 4. モデルの選び方
 
