@@ -8,3 +8,13 @@
 | `.github/skills/japanese-context-writing/references/design/document-design.md` | 原文を読んだ | 2026-11-29 | 設計メモの形 |
 
 Web の資料は開いていない。Node.js の標準機能（`node:http`、`node:crypto`、`fetch`）は、書き手の知識で書いた。実行は確かめていない。
+
+## 修正の段階で開いた資料（2026-11-29）
+
+| 資料 | 開いた手段 | 確かめた主張 |
+|---|---|---|
+| `review/developer-guide.worklist.md`、`review/api-reference.worklist.md` | 原文を読んだ | 指摘 16 件・6 件と範囲の外で気づいたこと |
+| `spec.md` | 直した文を照らした | 5.1（410、3xx）、5.3（5 日間）、4.3・4.8・4.10（スコープ）、4.7（有効なエンドポイントへ配信）、第 6 節、第 7 節 |
+| `references/principles/revision-and-review.md`、`accuracy-and-sources.md` 第 9 節 | 原文を読んだ | 直し方、仕様の欠けの扱い |
+
+Web の資料は開いていない。SDK のドキュメントは見られないため、`verifyWebhook` の振る舞いは確かめていない。

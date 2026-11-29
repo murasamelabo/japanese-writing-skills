@@ -19,6 +19,8 @@
 
 すべてのリクエストに、`Authorization: Bearer <API キー>` ヘッダーを付けてください。API キーは管理画面で作ります。本番用は `tsk_live_`、サンドボックス用は `tsk_test_` で始まります。
 
+このリファレンスの curl の例は、本番のベース URL を使います。`$TSUGI_API_KEY` には、使う環境（本番、サンドボックス）のベース URL と接頭辞が合う API キーを入れてください。
+
 API キーにはスコープを付けます。スコープが足りない操作は、403 `forbidden` になります。
 
 | スコープ | 使える操作 |
@@ -70,7 +72,7 @@ API キーにはスコープを付けます。スコープが足りない操作�
 | 429 | `rate_limited` | レート制限を超えた。`Retry-After`（秒）が付く | はい（`Retry-After` の後） |
 | 500 | `internal_error` | Tsugi 側の問題 | はい（間隔を空けて） |
 
-401、403、429、500 は、すべてのエンドポイントで起こります。各エンドポイントの「エラー」には、それ以外の、そのエンドポイントで起こるエラーだけを載せています。再試行の判断と対処は、[開発者ガイドのエラーの扱い](developer-guide.md#33-エラーの扱い)にあります。
+401、403、429、500 は、認証、スコープ、レート制限、Tsugi 側の問題に当たるので、どの操作でも起こりえます。各操作の「エラー」には、それ以外の、その操作で起こるエラーだけを載せています。再試行の判断と対処は、[開発者ガイドのエラーの扱い](developer-guide.md#33-エラーの扱い)にあります。
 
 ### 1.6 保持期間
 
@@ -98,7 +100,7 @@ API キーにはスコープを付けます。スコープが足りない操作�
 | `url` | 文字列 | 配信先の URL |
 | `event_types` | 文字列の配列 | 購読するイベントの種類。`"*"` ですべて |
 | `description` | 文字列 | 説明 |
-| `disabled` | 真偽値 | `true` のとき、無効 |
+| `disabled` | 真偽値 | `true` のとき、無効。無効のエンドポイントには配信されない。受け取り側が 410 を返したときと、5 日間続けて配信に失敗したときに、Tsugi が自動で無効にする（[開発者ガイドの再試行と重複・順序](developer-guide.md#32-再試行と重複順序)）。`PATCH` で `false` にすると有効に戻る |
 | `created_at` | 文字列 | 作成日時 |
 | `secret` | 文字列 | 署名用のシークレット（`whsec_` で始まる）。作成時のレスポンスにだけ含まれる |
 
@@ -179,7 +181,7 @@ curl -X POST "https://api.tsugi.example/v1/endpoints" \
   -d '{"url": "https://partner.example.com/webhooks/tsugi", "event_types": ["reservation.confirmed", "reservation.cancelled"], "description": "提携先 A"}'
 ```
 
-レスポンス：201。[エンドポイントのオブジェクト](#21-エンドポイント)。`secret` が含まれるのは、このレスポンスだけです。
+レスポンス：201。[エンドポイントのオブジェクト](#21-エンドポイント)。オブジェクトの `secret` は、このレスポンスにだけ含まれます。保存し損ねたときは、[`rotate-secret`](#36-post-endpointsidrotate-secret) で新しいものを得られます。
 
 ```json
 {
@@ -288,7 +290,7 @@ curl -X PATCH "https://api.tsugi.example/v1/endpoints/ep_01HZX3K9" \
   -d '{"disabled": false}'
 ```
 
-レスポンス：200。更新後の[エンドポイントのオブジェクト](#21-エンドポイント)。`secret` が含まれるのは、作成時のレスポンスだけです。
+レスポンス：200。更新後の[エンドポイントのオブジェクト](#21-エンドポイント)。オブジェクトの `secret` は、作成時のレスポンスにだけ含まれます。
 
 ```json
 {
@@ -326,7 +328,7 @@ curl -X DELETE "https://api.tsugi.example/v1/endpoints/ep_01HZX3K9" \
 
 ### 3.6 POST /endpoints/{id}/rotate-secret
 
-エンドポイントのシークレットを更新します。古いシークレットは、更新から 24 時間は有効です。その間の配信には、新旧両方のシークレットで作った署名が付きます（[署名の検証](developer-guide.md#31-署名の検証)）。入れ替えの手順は、[開発者ガイドのシークレットの更新](developer-guide.md#34-シークレットの更新)にあります。
+エンドポイントのシークレットを更新し、新しいシークレットを返します。古いシークレットは、更新から 24 時間は有効です。その間の配信には、新旧両方のシークレットで作った署名が付きます（[署名の検証](developer-guide.md#31-署名の検証)）。入れ替えの手順は、[開発者ガイドのシークレットの更新](developer-guide.md#34-シークレットの更新)にあります。
 
 - スコープ：`endpoints:write`
 
@@ -477,7 +479,7 @@ curl "https://api.tsugi.example/v1/deliveries/dlv_01HZX4CD" \
 
 ### 5.3 POST /deliveries/{id}/replay
 
-配信を再送します。`succeeded` と `failed` の配信を再送できます。新しい配信を作り、202 でそのオブジェクトを返します。再送でも、`Tsugi-Id` は元のイベントの ID のままです。
+配信を再送します。`succeeded` と `failed` の配信を再送できます。Tsugi は、新しい配信を作り、202 でそのオブジェクトを返します。再送でも、`Tsugi-Id` は元のイベントの ID のままです。
 
 - スコープ：`deliveries:write`
 
@@ -485,10 +487,10 @@ curl "https://api.tsugi.example/v1/deliveries/dlv_01HZX4CD" \
 |---|---|---|---|
 | `id`（パス） | 文字列 | はい | 再送する配信の ID |
 
-リクエストの例：
+リクエストの例（`failed` の配信 `dlv_01HZX4GH` を再送する）：
 
 ```bash
-curl -X POST "https://api.tsugi.example/v1/deliveries/dlv_01HZX4CD/replay" \
+curl -X POST "https://api.tsugi.example/v1/deliveries/dlv_01HZX4GH/replay" \
   -H "Authorization: Bearer $TSUGI_API_KEY"
 ```
 

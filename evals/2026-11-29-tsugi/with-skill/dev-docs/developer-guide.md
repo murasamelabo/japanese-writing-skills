@@ -37,7 +37,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 | Node.js | `@tsugi/node` 2.3 | Node.js 18 以降 | `verifyWebhook(rawBody, headers, secret, { toleranceSec: 300 })` |
 | Python | `tsugi` 2.3 | Python 3.9 以降 | `verify_webhook(raw_body, headers, secret, tolerance_sec=300)` |
 
-どちらの関数も、署名が一致しなければ例外を投げます。このガイドのコードは、リクエストの送信に curl と Node.js の `fetch`、署名の検証に `@tsugi/node` を使います。
+どちらの関数も、署名が一致しなければ例外を投げます。このガイドのコードは、リクエストの送信に curl と Node.js の `fetch`、署名の検証に `@tsugi/node` か Node.js の `node:crypto` を使います。
 
 ## 2. クイックスタート
 
@@ -49,7 +49,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 - Tsugi の管理画面で API キーを作れる状態にしてください。
 - インターネットから HTTPS で届く場所に、受け取り用のプログラムを置いてください（手順 2）。エンドポイントの URL は `https` に限られ、`localhost` や私的な IP アドレスは登録できません。
 
-サンドボックスのレート制限は、API キーごとに 10 リクエスト／秒です。データは毎日 0:00（UTC）にすべて消え、エンドポイントも含まれるため、日をまたいだときはエンドポイントの作成（手順 3）からやり直してください。
+サンドボックスのレート制限は、API キーごとに 10 リクエスト／秒です。データは毎日 0:00（UTC）にすべて消え、エンドポイントも含まれるため、日をまたいだときは、エンドポイントを作り直してください（手順 3）。
 
 ### 2.2 手順
 
@@ -60,6 +60,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 | スコープ | この手順で使う操作 |
 |---|---|
 | `endpoints:write` | エンドポイントの作成（手順 3）と削除（手順 6） |
+| `endpoints:read` | 削除の確認（手順 6） |
 | `events:write` | イベントの送信（手順 4） |
 | `deliveries:read` | 配信の確認（手順 5） |
 
@@ -90,7 +91,7 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-ポート 3000 を、インターネットから HTTPS で届く URL にしてください。その URL を、環境変数に入れてください。
+手元のポート 3000 を、インターネットから HTTPS で届く URL にしてください。HTTPS の公開 URL を発行するトンネルのサービスか、公開しているサーバーを使います。その URL を、環境変数に入れてください。
 
 ```bash
 export ENDPOINT_URL="https://app.example.com/webhooks/tsugi"   # 自分の公開 URL
@@ -117,7 +118,7 @@ EOF
 
 ```json
 {
-  "id": "ep_01HZX3K9",
+  "id": "ep_01HZXQS1",
   "url": "https://app.example.com/webhooks/tsugi",
   "event_types": ["reservation.confirmed"],
   "description": "quickstart",
@@ -130,7 +131,7 @@ EOF
 `secret` は、作成時のレスポンスにだけ含まれます。レスポンスの `id` と `secret` を環境変数に入れて、保存してください。シークレットを失ったときは、[3.4 節](#34-シークレットの更新)で新しいものを発行します。
 
 ```bash
-export TSUGI_ENDPOINT_ID="ep_01HZX3K9"          # レスポンスの id
+export TSUGI_ENDPOINT_ID="ep_01HZXQS1"          # レスポンスの id
 export TSUGI_WEBHOOK_SECRET="whsec_9f2c..."     # レスポンスの secret
 ```
 
@@ -180,7 +181,7 @@ console.log(res.status, await res.json());
 
 **手順 5　配信を確かめる**
 
-手順 2 のプログラムの出力に、`Tsugi-Id` の値（`evt_01HZX4AB`）と、イベントの JSON が表示されます。Tsugi 側の記録は、配信の一覧で確かめます。
+手順 2 のプログラムの出力に、`Tsugi-Id` の値（`evt_01HZX4AB`）と、イベントの JSON が表示されます。Tsugi 側の記録は、配信の一覧で確かめてください。
 
 ```bash
 curl -sS "$TSUGI_BASE_URL/deliveries?event_id=$TSUGI_EVENT_ID" \
@@ -194,7 +195,7 @@ curl -sS "$TSUGI_BASE_URL/deliveries?event_id=$TSUGI_EVENT_ID" \
   "data": [
     {
       "event_id": "evt_01HZX4AB",
-      "endpoint_id": "ep_01HZX3K9",
+      "endpoint_id": "ep_01HZXQS1",
       "status": "succeeded",
       "attempts": [ { "response_status": 200, "error": null } ]
     }
@@ -203,7 +204,7 @@ curl -sS "$TSUGI_BASE_URL/deliveries?event_id=$TSUGI_EVENT_ID" \
 }
 ```
 
-`status` が `retrying` のときは、`attempts` の `response_status` と `error` に原因が出ています。ENDPOINT_URL が外から届くか、受け取り用のプログラムが動いているかを確かめてください。再試行は自動で続きます（[3.2 節](#32-再試行と重複順序)）。
+`status` が `retrying` のときは、`attempts` の `response_status` と `error` に原因が出ています。`ENDPOINT_URL` が外から届くか、受け取り用のプログラムが動いているかを確かめてください。再試行は自動で続きます（[3.2 節](#32-再試行と重複順序)）。
 
 **手順 6　エンドポイントを削除する**
 
@@ -222,7 +223,7 @@ Tsugi は、すべての配信に署名を付けます。エンドポイント�
 
 #### 検証の手順
 
-配信には、次のヘッダーが付きます。
+配信には、署名の検証に使う次のヘッダーが付きます。そのほかのヘッダーは、[API リファレンス](api-reference.md#6-tsugi-から届くリクエスト)にあります。
 
 | ヘッダー | 値 |
 |---|---|
@@ -251,10 +252,10 @@ import { verifyWebhook } from '@tsugi/node';
 createServer((req, res) => {
   const chunks = [];
   req.on('data', (chunk) => chunks.push(chunk));
-  req.on('end', () => {
+  req.on('end', async () => {
     const rawBody = Buffer.concat(chunks);   // JSON として解析する前の本文
     try {
-      verifyWebhook(rawBody, req.headers, process.env.TSUGI_WEBHOOK_SECRET, {
+      await verifyWebhook(rawBody, req.headers, process.env.TSUGI_WEBHOOK_SECRET, {
         toleranceSec: 300,
       });
     } catch {
@@ -310,7 +311,7 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 | 時刻の許容を超えている | サーバーの時計のずれを確かめてください。`Tsugi-Timestamp` と現在時刻の差が 5 分を超えると失敗します |
 | ヘッダーを読めていない | Node.js の `req.headers` では、ヘッダー名が小文字です（`tsugi-signature`） |
 
-検証を実装したら、サンドボックスでイベントを送り、`status` が `succeeded` になることを確かめます。環境変数のシークレットを 1 文字変えて同じことを行うと、400 が返り、配信の `attempts` に `response_status` 400 が残ります。
+検証を実装したら、手順 2 の受け取り用のプログラムをこの検証つきのものに替えて動かしてください。手順 3 でエンドポイントを作り直して新しいシークレットを `TSUGI_WEBHOOK_SECRET` に入れ、手順 4 でイベントを送って、配信の `status` が `succeeded` になることを確かめてください。`TSUGI_WEBHOOK_SECRET` を 1 文字変えて受け取り用のプログラムを動かし直し、同じことを行うと、400 が返り、配信の `attempts` に `response_status` 400 が残ります。
 
 ### 3.2 再試行と重複・順序
 
@@ -348,7 +349,7 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 
 同じエンドポイントへの配信が 5 日間続けてすべて失敗すると、Tsugi はそのエンドポイントを無効にし、アカウントの管理者にメールで知らせます。
 
-障害から復旧したら、次の順に行ってください。
+障害から復旧したら、次の順に行ってください。API キーには、`endpoints:write`、`deliveries:read`、`deliveries:write` のスコープを付けてください。
 
 1. エンドポイントが無効なら、`PATCH /endpoints/{id}` で `disabled` を `false` にします。
 2. `GET /deliveries?endpoint_id=...&status=failed` で、届かなかった配信を探します。
@@ -368,6 +369,7 @@ if (await processedIds.has(id)) {
   res.end();
   return;
 }
+// 本番では、この 2 行を 1 つのトランザクションにする
 await handleEvent(event);
 await processedIds.add(id);
 ```
@@ -375,9 +377,9 @@ await processedIds.add(id);
 - 重複と判定したときも、2xx を返してください。2xx 以外を返すと、Tsugi は再試行を続けます。
 - イベントの処理と `Tsugi-Id` の記録は、同じトランザクションで行ってください。先に記録してから処理が失敗すると、再試行で届いたイベントを処理済みとして捨て、イベントが失われます。
 - `Tsugi-Id` の記録は、再試行が終わる約 22 時間 42 分より長く残してください。再送（`replay`）も受け取るなら、配信の記録と同じ 30 日間を目安にしてください。
-- 再送の `Tsugi-Id` は元のイベントと同じなので、すでに処理済みのイベントを再送すると、重複として捨てられます。処理済みのイベントをもう一度処理したいときは、記録を消してから再送してください。
+- 再送の `Tsugi-Id` は元のイベントと同じなので、すでに処理済みのイベントを再送すると、上の例のようにエンドポイントが重複として捨てます。処理済みのイベントをもう一度処理したいときは、記録を消してから再送してください。
 
-送る側にも重複があります。`POST /events` の通信が途中で切れたとき、イベントが受け付けられたかは分かりません。`Idempotency-Key` を付けて同じリクエストを再送すると、イベントが 2 件作られることを防げます（[3.3 節](#33-エラーの扱い)）。
+送る側にも重複があります。`POST /events` の通信が途中で切れたとき、イベントが受け付けられたかは分かりません。`Idempotency-Key` を付けて同じリクエストをもう一度送ると、イベントが 2 件作られることを防げます（[3.3 節](#33-エラーの扱い)）。
 
 #### 順序
 
@@ -412,8 +414,8 @@ API が返すエラーは、次の形です。分岐には `message` ではな�
 | HTTP | `code` | 再試行 | 対処 |
 |---|---|---|---|
 | 400 | `invalid_request` | いいえ | `param` と `message` を見て、リクエストを直してから送ります |
-| 401 | `unauthorized` | いいえ | API キーがあるか、環境（`tsk_test_` と `tsk_live_`）に合うかを確かめます |
-| 403 | `forbidden` | いいえ | API キーのスコープを足します（[スコープの一覧](api-reference.md#12-認証とスコープ)） |
+| 401 | `unauthorized` | いいえ | API キーがあるか、有効かを確かめます |
+| 403 | `forbidden` | いいえ | 操作に必要なスコープが API キーに付いているかを確かめます（[スコープの一覧](api-reference.md#12-認証とスコープ)） |
 | 404 | `not_found` | いいえ | ID を確かめます |
 | 409 | `idempotency_conflict` | いいえ | 同じ `Idempotency-Key` で、違う本文を送っています。キーか本文を直します |
 | 413 | `payload_too_large` | いいえ | `data` を 256 KB 以内にします |
@@ -422,14 +424,14 @@ API が返すエラーは、次の形です。分岐には `message` ではな�
 
 レスポンスの `X-RateLimit-Limit` と `X-RateLimit-Remaining` ヘッダーで、レート制限の状況を確かめられます。制限に近づいたら、送る速さを落としてください。
 
-#### 再試行するときの重複を防ぐ
+#### もう一度送るときの重複を防ぐ
 
-通信の失敗（タイムアウト、接続の切断）では、Tsugi がイベントを受け付けたかが分かりません。再送するときは、最初のリクエストと同じ `Idempotency-Key` を付けてください。Tsugi は、同じキーを 24 時間保持します。
+通信の失敗（タイムアウト、接続の切断）では、Tsugi がイベントを受け付けたかが分かりません。もう一度送るときは、最初のリクエストと同じ `Idempotency-Key` を付けてください。Tsugi は、同じキーを 24 時間保持します。
 
 - 同じキーで同じ本文を送ると、最初のイベントが返ります（200）。新しいイベントは作られません。
 - 同じキーで違う本文を送ると、409 `idempotency_conflict` が返ります。
 
-キーには、送るイベントに 1 対 1 で決まる値（アプリ側の予約 ID と更新の版など）を使い、再送のたびに作り直さないでください。
+キーには、送るイベントに 1 対 1 で決まる値（アプリ側の予約 ID と更新の版など）を使い、もう一度送るたびに作り直さないでください。
 
 ```js
 async function sendEvent(event, idempotencyKey, maxAttempts = 5) {
@@ -441,7 +443,7 @@ async function sendEvent(event, idempotencyKey, maxAttempts = 5) {
         headers: {
           Authorization: `Bearer ${process.env.TSUGI_API_KEY}`,
           'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,   // 再送でも同じキー
+          'Idempotency-Key': idempotencyKey,   // もう一度送るときも同じキー
         },
         body: JSON.stringify(event),
       });
@@ -451,7 +453,7 @@ async function sendEvent(event, idempotencyKey, maxAttempts = 5) {
       continue;
     }
 
-    if (res.ok) return res.json();   // 202（新しく受け付けた）または 200（同じキーの再送）
+    if (res.ok) return res.json();   // 202（新しく受け付けた）または 200（同じキーでもう一度送った）
 
     const { error } = await res.json();
     const retryable = error.code === 'rate_limited' || error.code === 'internal_error';

@@ -7,3 +7,7 @@
 | `.github/skills/tech-writing-ja/references/genres/dev-docs.md` ほか、スキルの資料 | 原文を読んだ | 2026-11-29 | リファレンスの並び、エラーの欄、共通の決まりの置き方 |
 
 Web の資料は開いていない。仕様メモにない値は書いていない（要確認の一覧は作業の報告にある）。
+
+## 修正の段階で開いた資料（2026-11-29）
+
+`review/api-reference.worklist.md`、`review/developer-guide.worklist.md`（範囲の外で気づいたこと）を読み、直した文を `spec.md` の 4.1、4.4、4.6、4.7、4.9、4.10、5.1、5.3、第 6 節で照らした。新しい外部の資料は開いていない。
