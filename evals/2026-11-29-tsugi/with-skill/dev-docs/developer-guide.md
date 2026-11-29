@@ -46,6 +46,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 ### 2.1 始める前に
 
 - curl と、Node.js 18 以降を用意してください。
+- 端末を 2 つ開いてください。受け取り用のプログラムは動かし続けるので、端末 A で動かします。curl とイベントの送信は、端末 B で行います。
 - Tsugi の管理画面で API キーを作れる状態にしてください。
 - インターネットから HTTPS で届く場所に、受け取り用のプログラムを置いてください（手順 2）。エンドポイントの URL は `https` に限られ、`localhost` や私的な IP アドレスは登録できません。
 
@@ -64,7 +65,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 | `events:write` | イベントの送信（手順 4） |
 | `deliveries:read` | 配信の確認（手順 5） |
 
-キーを、環境変数に入れてください。
+キーを、端末 B の環境変数に入れてください。
 
 ```bash
 export TSUGI_BASE_URL="https://sandbox.api.tsugi.example/v1"
@@ -73,7 +74,7 @@ export TSUGI_API_KEY="tsk_test_..."   # 作った API キー
 
 **手順 2　受け取り用のプログラムを動かす**
 
-次のプログラムを `receiver.mjs` に保存し、`node receiver.mjs` で動かしてください。このプログラムは、届いた配信のヘッダーと本文を表示し、200 を返します。
+次のプログラムを `receiver.mjs` に保存し、端末 A で `node receiver.mjs` を動かしてください。このプログラムは、届いた配信のヘッダーと本文を表示し、200 を返します。環境変数は要りません。
 
 ```js
 // receiver.mjs
@@ -91,7 +92,7 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-手元のポート 3000 を、インターネットから HTTPS で届く URL にしてください。HTTPS の公開 URL を発行するトンネルのサービスか、公開しているサーバーを使ってください。その URL を、環境変数に入れてください。
+手元のポート 3000 を、インターネットから HTTPS で届く URL にしてください。HTTPS の公開 URL を発行するトンネルのサービスか、公開しているサーバーを使ってください。その URL を、端末 B の環境変数に入れてください。
 
 ```bash
 export ENDPOINT_URL="https://app.example.com/webhooks/tsugi"   # 自分の公開 URL
@@ -161,7 +162,7 @@ curl -sS -w "\nHTTP %{http_code}\n" -X POST "$TSUGI_BASE_URL/events" \
 export TSUGI_EVENT_ID="evt_01HZX4AB"   # レスポンスの id
 ```
 
-同じイベントを Node.js で送るには、次のプログラムを `send-event.mjs` に保存して `node send-event.mjs` で動かしてください。
+同じイベントを Node.js で送るには、次のプログラムを `send-event.mjs` に保存して、端末 B で `node send-event.mjs` を動かしてください。
 
 ```js
 // send-event.mjs
@@ -181,7 +182,7 @@ console.log(res.status, await res.json());
 
 **手順 5　配信を確かめる**
 
-手順 2 のプログラムの出力に、`Tsugi-Id` の値（`evt_01HZX4AB`）と、イベントの JSON が表示されます。Tsugi 側の記録は、配信の一覧で確かめてください。
+端末 A の出力に、`Tsugi-Id` の値（`evt_01HZX4AB`）と、イベントの JSON が表示されます。Tsugi 側の記録は、配信の一覧で確かめてください。
 
 ```bash
 curl -sS "$TSUGI_BASE_URL/deliveries?event_id=$TSUGI_EVENT_ID" \
@@ -213,7 +214,7 @@ curl -sS -w "HTTP %{http_code}\n" -X DELETE "$TSUGI_BASE_URL/endpoints/$TSUGI_EN
   -H "Authorization: Bearer $TSUGI_API_KEY"
 ```
 
-204 が返れば、削除は完了です。同じ ID を取得すると、404 `not_found` が返ります。受け取り用のプログラムも止めてください。
+204 が返れば、削除は完了です。同じ ID を取得すると、404 `not_found` が返ります。端末 A の受け取り用のプログラムも止めてください。
 
 ## 3. ガイド
 
@@ -311,7 +312,13 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 | 時刻の許容を超えている | サーバーの時計のずれを確かめてください。`Tsugi-Timestamp` と現在時刻の差が 5 分を超えると失敗します |
 | ヘッダーを読めていない | Node.js の `req.headers` では、ヘッダー名が小文字です（`tsugi-signature`） |
 
-検証を実装したら、クイックスタートの手順 3 でエンドポイントを作り直し、レスポンスの `id` と `secret` を `TSUGI_ENDPOINT_ID` と `TSUGI_WEBHOOK_SECRET` に入れてください。そのあと、動かしている手順 2 の受け取り用のプログラムを止め、同じシェルで、この検証つきのプログラムを動かしてください。手順 4 でイベントを送り、手順 5 で配信の `status` が `succeeded` になることを確かめてください。続けて、`TSUGI_WEBHOOK_SECRET` を 1 文字変えて、検証つきのプログラムを動かし直し、手順 4 と手順 5 をもう一度行うと、プログラムは Tsugi に 400 を返し、配信の `attempts` に `response_status` 400 が残ります。
+検証を実装したら、クイックスタートで動作を確かめられます。手順 6 まで終え、端末 A の受け取り用のプログラムを止めてあることが前提です（止めていなければ、同じポート 3000 を使うので、先に止めます）。
+
+1. 端末 B で、クイックスタートの手順 3 を行ってエンドポイントを作り直し、レスポンスの `id` と `secret` を `TSUGI_ENDPOINT_ID` と `TSUGI_WEBHOOK_SECRET` に入れます。
+2. 「SDK で検証する」のコードを `verifier.mjs` に保存します。`@tsugi/node` を使える状態にして、端末 A で、手順 3 で得た `secret` を `TSUGI_WEBHOOK_SECRET` に `export` してから、`node verifier.mjs` を動かします。
+3. 端末 B で手順 4 のイベントを送り、手順 5 で配信の `status` が `succeeded` になることを確かめます。
+4. 端末 A で `verifier.mjs` を止め、`TSUGI_WEBHOOK_SECRET` を 1 文字変えて `export` し、`node verifier.mjs` を動かし直します。端末 B で手順 4 と手順 5 をもう一度行うと、プログラムは Tsugi に 400 を返し、配信の `attempts` に `response_status` 400 が残ります。
+5. 確かめ終えたら、端末 B で手順 6 のエンドポイントの削除を行い、端末 A の `verifier.mjs` を止めます。
 
 ### 3.2 再試行と重複・順序
 
