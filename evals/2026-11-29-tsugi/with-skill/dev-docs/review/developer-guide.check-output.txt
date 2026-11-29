@@ -1,0 +1,14 @@
+evals/2026-11-29-tsugi/with-skill/dev-docs/developer-guide.md: unexpandedAcronyms=2[API@L3,TLS@L324]
+
+SUMMARY (1 files, acronyms: list): requesterReply=0, thirdPartySource=0, editorialExcuse=0, labBehindScenes=0, metaFigure=0, figDisclaimer=0, previewOpen=0, runInLabel=0, declareOnly=0, keigo=0, lessonTone=0, bracketExpansion=0, touUsage=0, neg3x=0, mono4x=0, longSentence=0, memoEng=0, staleRef=0, unnatural=0, forbidden=0, unexpandedAcronyms=2, styleMixFiles=0, figTop2=0/0(0%)
+Every item is a candidate. Read each line before changing it.
+見直す候補: 0件（正誤や読みやすさの判定ではありません）
+file: developer-guide.md  lines: 513  explicit anchors: 0  duplicate: []
+in-document links: 12  broken: []
+in-document numbering/title issues:
+TOC: none found
+outgoing relative links: 4  broken: []
+images: 0  missing: []
+outgoing numbering issues:
+incoming links (under /home/user/japanese-writing-skills/evals/2026-11-29-tsugi/with-skill): 6  broken: []
+incoming numbering issues:
