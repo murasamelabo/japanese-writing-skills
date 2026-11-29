@@ -199,10 +199,18 @@ def build(doc, sources, related):
     return '\n'.join(out)
 
 
+# 種類だけを書く判断（3 回目）。これは行ごとに同じでよい
+TYPE_ONLY = re.compile(r'^OK[：:]\s*(システム|読者|案内)$')
+BULK_MIN = 5       # 同じ判断がこの行数以上で
+BULK_SHARE = 0.6   # かつ、その回の行のこの割合以上を占めると、一括で埋めた疑いとする
+
+
 def check(path):
     empty = []
     bare = []
     head = ''
+    seen = {}
+    rows_in = {}
     for i, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
         if line.startswith('## '):
             head = line
@@ -214,6 +222,17 @@ def check(path):
                 empty.append(i)
             elif '3 回目' in head and cells[3].upper() == 'OK':
                 bare.append(i)
+            else:
+                rows_in[head] = rows_in.get(head, 0) + 1
+                if not TYPE_ONLY.match(cells[3]):
+                    seen.setdefault((head, cells[3]), []).append(i)
+    bulk = [(h, j, ls) for (h, j), ls in seen.items()
+            if len(ls) >= BULK_MIN and len(ls) >= BULK_SHARE * rows_in[h]]
+    for h, j, ls in bulk:
+        print(f'同じ判断が {len(ls)} 行に並んでいる（{h.lstrip("# ")}、作業表の {ls[0]} 行目ほか）：「{j[:40]}」。'
+              '一括で埋めた疑いがある。行ごとに対象を読み、その行に固有の理由を書く')
+    if bulk:
+        return 1
     if empty or bare:
         if empty:
             print(f'判断の欄が空の行: {len(empty)} 件（作業表の {empty[0]} 行目ほか）')

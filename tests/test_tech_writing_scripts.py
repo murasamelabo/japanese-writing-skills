@@ -136,6 +136,13 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("種類のない OK", result.stdout)
         table.write_text(text.replace("|  |\n", "| OK：システム |\n"), encoding="utf-8")
         self.assertIn("すべて埋まって", self.py("review_worklist.py", "--check", str(table)))
+        bulk = "## 4 回目\n\n| # | 行 | 対象 | 判断 |\n|---|---|---|---|\n" + "".join(
+            f"| {n} | {n} | 文 {n} | OK：予告ではない |\n" for n in range(1, 6))
+        table.write_text(bulk, encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("一括で埋めた疑い", result.stdout)
         other = self.dir / "other.md"
         other.write_text("# 別\n", encoding="utf-8")
         result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), str(other), "--out", str(table)],
