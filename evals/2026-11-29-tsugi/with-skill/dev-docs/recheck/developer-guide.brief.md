@@ -13,7 +13,7 @@
 - 前回の確認の版の写し：`/home/user/japanese-writing-skills/evals/2026-11-29-tsugi/with-skill/dev-docs/review/developer-guide.before-review.md`。差分は改行コードの違いを無視して取る（`diff --strip-trailing-cr`）。改行コードが変わった版を普通に比べると、全部の行が変わったように見える。
 - 前回の結果：`/home/user/japanese-writing-skills/evals/2026-11-29-tsugi/with-skill/dev-docs/review/developer-guide.worklist.md`。行番号と節番号は前回の版のもの。原文の引用で探す。
 - 著者の対応の記録：`/home/user/japanese-writing-skills/evals/2026-11-29-tsugi/with-skill/dev-docs/fix/response.md`（申告。鵜呑みにせず本文で確かめる）。見送りの一覧にある番号は「見送り」でよい。
-- あなたが確かめる指摘：G-P1-01〜G-P7-02 の 16 件すべて（対応の記録の G- の番号。前回の結果の番号は頭の G- を外したもの）
+- あなたが確かめる指摘：G-P1-01〜G-P6-02 の 16 件すべて（対応の記録の G- の番号。前回の結果の番号は頭の G- を外したもの）
 - 結果のファイル：`/home/user/japanese-writing-skills/evals/2026-11-29-tsugi/with-skill/dev-docs/recheck/developer-guide.recheck-findings.md`。新しい問題の番号は `N-A-01` から。
 
 ## 手順
