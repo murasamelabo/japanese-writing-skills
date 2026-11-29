@@ -10,7 +10,7 @@
 ## 1. 読者と媒体
 
 - 読者：<例：AD を運用する第三者のエンジニア。基本の用語は知っているが、内部の仕様は知らない>
-- 媒体：<例：GitHub の Markdown、結合した 1 ファイルの本、Web のドキュメント サイト、技術ブログ（Qiita、Zenn）。技術ブログなら references/blog.md に従い、設定に `"genre": "blog"` を書く。調査・分析レポートなら references/investigation-report.md に従う>
+- 媒体：<例：GitHub の Markdown、結合した 1 ファイルの本、Web のドキュメント サイト、技術ブログ（Qiita、Zenn）。技術ブログなら references/genres/blog.md に従い、設定に `"genre": "blog"` を書く。調査・分析レポートなら references/genres/investigation-report.md に従う>
 - 主な対象の版：<例：Windows Server 2025。比べる版：2016・2019・2022>
 - 適用日の書き方：<例：章の先頭に「適用日：2026-11」>
 
@@ -26,7 +26,7 @@
 ## 3. 構成の型
 
 - 章の先頭：<例：題、前後の章への行、画面の注記、位置づけ、適用日、キーポイント、目次>
-- 部：<例：1. 概要、2. 基本、3. 詳細、4. 実機で確かめる、まとめ、参考資料>（スキルの [document-structure.md](../references/document-structure.md) と違う所だけ書く）
+- 部：<例：1. 概要、2. 基本、3. 詳細、4. 実機で確かめる、まとめ、参考資料>（スキルの [document-structure.md](../references/principles/document-structure.md) と違う所だけ書く）
 - 固定のアンカー：<例：`<a id="chNN-..." name="chNN-..."></a>` を部と節の見出しの直前に置く。名前は変えない>
 - 案内の行：<例：`さらに詳しく：`、`前提：`、`実機で確かめる：`>
 - 図と画面の番号：<例：本文では `[図NN-n](#figure-...)`、画面は `[画面NN-n](#chNN-screen-...)`。番号は道具が振る>

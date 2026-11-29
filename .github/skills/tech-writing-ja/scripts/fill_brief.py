@@ -4,7 +4,7 @@ Usage:
   python -I fill_brief.py BRIEF OUT KEY=VALUE [KEY=VALUE ...]
 
 Example:
-  python -I fill_brief.py <skill>/review-kit/briefs/technical.md /tmp/brief-K-R1.md \
+  python -I fill_brief.py <skill>/review-kit/briefs/viewpoint/technical.md /tmp/brief-K-R1.md \
       文書の名前=第26章 スキル=<skill> プロファイル=docs/tech-writing-profile.md \
       文書=docs/26-kerberos.md 行数=4355 日時=2026-11-29 R=R1 開始行=1 終了行=480 \
       節の範囲=冒頭〜2.3 点検の出力=/tmp/stats-26.txt 結果のパス=/tmp/K-R1.md 作業フォルダー=/tmp

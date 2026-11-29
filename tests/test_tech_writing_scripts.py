@@ -88,7 +88,7 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("old only: 2", out)
 
     def test_fill_brief_refuses_unfilled_fields(self):
-        brief = SKILL / "review-kit" / "briefs" / "structure.md"
+        brief = SKILL / "review-kit" / "briefs" / "viewpoint" / "structure.md"
         result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "fill_brief.py"), str(brief), str(self.dir / "b.md")],
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(result.returncode, 0)

@@ -288,9 +288,9 @@ def build(doc, sources, related, genre=None):
     rel = [(0, f'{p}：同じ事実の値（上限、コード、例の値、用語）が一致するか') for p in related] or [(0, '同じ事実を書いた節どうし（共通の仕様の節と各節）で、値と用語が一致するか')]
     out.append(section('6 回目　文書どうしの一致', '突き合わせる相手ごとに 1 行。食い違いがあれば判断の欄に書く。', rel))
     if genre == 'report':
-        out.append(section('7 回目　調査・分析レポートの観点', '調査・分析レポートで見ること（references/investigation-report.md の第 13 節）。要約の数、原因を言い切る文、人に頼る対策、判断事項の項、対策の表の空欄は 1 行ずつ挙げる。', report_rows(lines, rows)))
+        out.append(section('7 回目　調査・分析レポートの観点', '調査・分析レポートで見ること（references/genres/investigation-report.md の第 13 節）。要約の数、原因を言い切る文、人に頼る対策、判断事項の項、対策の表の空欄は 1 行ずつ挙げる。', report_rows(lines, rows)))
     if genre == 'blog':
-        out.append(section('7 回目　ブログの観点', '技術ブログの記事で見ること（references/blog.md の第 10 節）。強い評価の文と参考資料のリンクは 1 行ずつ挙げる。', blog_rows(lines, rows)))
+        out.append(section('7 回目　ブログの観点', '技術ブログの記事で見ること（references/genres/blog.md の第 10 節）。強い評価の文と参考資料のリンクは 1 行ずつ挙げる。', blog_rows(lines, rows)))
     return '\n'.join(out)
 
 

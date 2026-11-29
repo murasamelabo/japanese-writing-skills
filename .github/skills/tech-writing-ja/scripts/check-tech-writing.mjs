@@ -11,9 +11,9 @@
 //   --acronyms auto      detect upper-case acronyms automatically (ignores acronymsIgnore and a built-in list)
 //   --forbid REGEX       a pattern that must not appear in the text (repeatable)
 //   --genre blog         technical blog post: lessonTone is not reported, and previewOpen is not
-//                        checked in the title and the first section (see references/blog.md)
+//                        checked in the title and the first section (see references/genres/blog.md)
 //   --genre report       report addressed to superiors: keigo (いたします etc.) is not reported
-//                        (see references/investigation-report.md section 12)
+//                        (see references/genres/investigation-report.md section 12)
 //   --json               print JSON instead of text
 //   --strict             exit code 1 when any item (other than the figTop2 ratio) is found
 //
