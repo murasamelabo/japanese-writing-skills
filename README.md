@@ -7,7 +7,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
 | スキル | 担当 |
 |---|---|
 | [japanese-context-writing](.github/skills/japanese-context-writing/SKILL.md) | 日本語全般。目的、読み手、語り手、媒体に合わせて、語・助詞・敬語・文末・構成を選ぶ。AI 自身の返答、利用者の名義の下書き、メール、案内、解説、要約、随筆、スライドの言い回し、指摘の返し方を扱う |
-| [tech-writing-ja](.github/skills/tech-writing-ja/SKILL.md) | 日本語の技術文書（技術書の章、技術ブログ、設計書、手順書）。筆者の視点、技術文書の日本語の 7 原則、図・画面と本文の一致、一次資料での事実確認、実機手順の前後関係、章の構成、観点を分けたレビュー、点検スクリプト |
+| [tech-writing-ja](.github/skills/tech-writing-ja/SKILL.md) | 日本語の技術文書（技術書の章、技術ブログ、設計書、手順書、開発者ドキュメント、API リファレンス）。筆者の視点、技術文書の日本語の 7 原則、図・画面と本文の一致、一次資料での事実確認、実機手順の前後関係、章の構成、観点を分けたレビュー、書き手の読み直しの手順（機械で拾えないもの）、点検スクリプト |
 
 2 つは併せて使う前提です。技術文書では、構成・事実・図・手順・レビューを tech-writing-ja が、言い回しの細かな判断を japanese-context-writing が受け持ちます。点検スクリプトは、日本語全般の候補を `check_ja.py`、技術文書に固有の候補を `check-tech-writing.mjs` が見ます。
 

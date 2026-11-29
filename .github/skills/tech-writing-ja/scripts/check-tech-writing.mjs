@@ -113,7 +113,7 @@ const RULES = {
   declareOnly: /(?:を|は)(?:区別します|分けて考えます|分けて扱います)。|とみなしません。/,
   // honorific / teaching tone in a technical text
   keigo: /いたします|させていただ|でございます/,
-  lessonTone: /しましょう|てみましょう|てみてください|ですね。|ますね。/,
+  lessonTone: /ましょう|てみてください|ですね。|ますね。/,
   // acronym expansion in full-width square brackets (［NTLM］); UI labels in ［…］ are not matched
   bracketExpansion: /(?<=[^\s>、。（(［\]])［[A-Z][A-Z0-9/-]{1,9}］/,
   // literal translations
