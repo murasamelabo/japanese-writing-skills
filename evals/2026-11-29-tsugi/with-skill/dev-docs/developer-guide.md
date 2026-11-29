@@ -41,7 +41,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 
 ## 2. クイックスタート
 
-この手順を終えると、サンドボックスで送ったイベントが、自分のエンドポイントに届きます。作る、確かめる、片付けるまでを順に行います。
+このクイックスタートは、サンドボックスでイベントを 1 件送り、自分のエンドポイントに届いたことを確かめて、エンドポイントを削除するまでの手順です。
 
 ### 2.1 始める前に
 
@@ -55,7 +55,7 @@ Tsugi は、アプリが送ったイベントを、登録されたエンドポ�
 
 **手順 1　サンドボックス用の API キーを作る**
 
-管理画面で、サンドボックス用の API キー（`tsk_test_` で始まる）を作ります。このクイックスタートで使う操作に、次のスコープを付けてください。
+管理画面で、サンドボックス用の API キー（`tsk_test_` で始まる）を作ってください。このクイックスタートで使う操作に、次のスコープを付けてください。
 
 | スコープ | この手順で使う操作 |
 |---|---|
@@ -72,7 +72,7 @@ export TSUGI_API_KEY="tsk_test_..."   # 作った API キー
 
 **手順 2　受け取り用のプログラムを動かす**
 
-次のプログラムを `receiver.mjs` に保存し、`node receiver.mjs` で動かしてください。届いた配信のヘッダーと本文を表示し、200 を返します。
+次のプログラムを `receiver.mjs` に保存し、`node receiver.mjs` で動かしてください。このプログラムは、届いた配信のヘッダーと本文を表示し、200 を返します。
 
 ```js
 // receiver.mjs
@@ -90,7 +90,7 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-ポート 3000 を、インターネットから HTTPS で届く URL にしてください。その URL を、環境変数に入れます。
+ポート 3000 を、インターネットから HTTPS で届く URL にしてください。その URL を、環境変数に入れてください。
 
 ```bash
 export ENDPOINT_URL="https://app.example.com/webhooks/tsugi"   # 自分の公開 URL
@@ -160,7 +160,7 @@ curl -sS -w "\nHTTP %{http_code}\n" -X POST "$TSUGI_BASE_URL/events" \
 export TSUGI_EVENT_ID="evt_01HZX4AB"   # レスポンスの id
 ```
 
-同じイベントを Node.js で送るには、次のプログラムを `send-event.mjs` に保存して `node send-event.mjs` で動かします。
+同じイベントを Node.js で送るには、次のプログラムを `send-event.mjs` に保存して `node send-event.mjs` で動かしてください。
 
 ```js
 // send-event.mjs
@@ -218,7 +218,7 @@ curl -sS -w "HTTP %{http_code}\n" -X DELETE "$TSUGI_BASE_URL/endpoints/$TSUGI_EN
 
 ### 3.1 署名の検証
 
-Tsugi は、すべての配信に署名を付けます。エンドポイントは、署名を検証して、リクエストが Tsugi から届いたもので、途中で書き換えられていないことを確かめてください。検証しないエンドポイントは、URL を知っている第三者が送った偽のイベントを、そのまま処理します。
+Tsugi は、すべての配信に署名を付けます。エンドポイントを実装するときは、署名を検証して、リクエストが Tsugi から届いたもので、途中で書き換えられていないことを確かめてください。検証しないエンドポイントは、URL を知っている第三者が送った偽のイベントを、そのまま処理します。
 
 #### 検証の手順
 
@@ -242,7 +242,7 @@ Tsugi は、すべての配信に署名を付けます。エンドポイント�
 
 #### SDK で検証する
 
-`@tsugi/node` の `verifyWebhook` は、署名を検証し、一致しなければ例外を投げます。`toleranceSec` には、`Tsugi-Timestamp` の許容時間を秒で渡します（上の手順 2 の 5 分は 300 秒です）。例外を受けたら、400 を返してください。
+`@tsugi/node` の `verifyWebhook` は、署名を検証し、一致しなければ例外を投げます。`toleranceSec` には、`Tsugi-Timestamp` の許容時間を秒で渡します（5 分は 300 秒です）。例外を受けたら、400 を返してください。
 
 ```js
 import { createServer } from 'node:http';
@@ -272,7 +272,7 @@ createServer((req, res) => {
 
 #### 自分で検証する
 
-SDK を使えない言語では、手順どおりに実装します。Node.js で書くと、次の形です。
+SDK を使えない言語では、上の検証の手順どおりに実装してください。Node.js で書くと、次の形です。
 
 ```js
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -282,16 +282,16 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
   const signatureHeader = headers['tsugi-signature'];
   if (!timestamp || !signatureHeader) return false;
 
-  // 手順 2：5 分以内か（数値でない値は NaN になり、false になる）
+  // 5 分以内か（数値でない値は NaN になり、false になる）
   if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= toleranceSec)) return false;
 
-  // 手順 3：署名を計算する
+  // 署名を計算する
   const expected = createHmac('sha256', secret)
     .update(`${timestamp}.`)
     .update(rawBody)   // Buffer のまま渡す
     .digest();
 
-  // 手順 4：ヘッダーのすべての v1 署名を、定数時間比較で見比べる
+  // ヘッダーのすべての v1 署名を、定数時間比較で見比べる
   return signatureHeader.split(',').some((part) => {
     const [version, value] = part.trim().split('=');
     if (version !== 'v1' || !value) return false;
@@ -327,7 +327,7 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 
 10 秒を超える処理は、イベントを自分のキューに保存して 2xx を返し、その後で処理してください。処理が終わるまで応答を待たせると、処理が成功していても、Tsugi は失敗として再試行し、同じイベントが重複して届きます。
 
-エンドポイントの廃止を伝えるとき以外は、410 を返さないでください。エンドポイントが無効になると、そのエンドポイントにはイベントが配信されません。無効になったエンドポイントを戻すには、`PATCH /endpoints/{id}` で `disabled` を `false` にします。
+エンドポイントの廃止を伝えるとき以外は、410 を返さないでください。エンドポイントが無効になると、そのエンドポイントにはイベントが配信されません。無効になったエンドポイントを戻すには、`PATCH /endpoints/{id}` で `disabled` を `false` にしてください。
 
 #### 再試行の間隔
 
@@ -344,7 +344,7 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 | 7 回目 | 6 時間 | 10 時間 42 分 30 秒 |
 | 8 回目 | 12 時間 | 22 時間 42 分 30 秒（約 22 時間 42 分） |
 
-8 回の再試行もすべて失敗すると、配信の `status` は `failed` になります。受け取り側の障害が約 22 時間 42 分を超えて続くと、自動の再試行では届きません。復旧後に再送します。
+8 回の再試行もすべて失敗すると、配信の `status` は `failed` になります。受け取り側の障害が約 22 時間 42 分を超えて続くと、自動の再試行では届きません。復旧後に、配信を再送してください。
 
 同じエンドポイントへの配信が 5 日間続けてすべて失敗すると、Tsugi はそのエンドポイントを無効にし、アカウントの管理者にメールで知らせます。
 
@@ -374,7 +374,7 @@ await processedIds.add(id);
 
 - 重複と判定したときも、2xx を返してください。2xx 以外を返すと、Tsugi は再試行を続けます。
 - イベントの処理と `Tsugi-Id` の記録は、同じトランザクションで行ってください。先に記録してから処理が失敗すると、再試行で届いたイベントを処理済みとして捨て、イベントが失われます。
-- `Tsugi-Id` の記録は、再試行が終わる約 22 時間 42 分より長く残してください。再送（`replay`）も受け取るなら、配信の記録と同じ 30 日間を目安にします。
+- `Tsugi-Id` の記録は、再試行が終わる約 22 時間 42 分より長く残してください。再送（`replay`）も受け取るなら、配信の記録と同じ 30 日間を目安にしてください。
 - 再送の `Tsugi-Id` は元のイベントと同じなので、すでに処理済みのイベントを再送すると、重複として捨てられます。処理済みのイベントをもう一度処理したいときは、記録を消してから再送してください。
 
 送る側にも重複があります。`POST /events` の通信が途中で切れたとき、イベントが受け付けられたかは分かりません。`Idempotency-Key` を付けて同じリクエストを再送すると、イベントが 2 件作られることを防げます（[3.3 節](#33-エラーの扱い)）。
@@ -480,7 +480,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 ### 3.4 シークレットの更新
 
-シークレットが漏れた疑いがあるとき、定期的に入れ替えるとき、シークレットを保存し損ねたときに、`POST /endpoints/{id}/rotate-secret` で新しいシークレットを発行します。この操作には、`endpoints:write` スコープが要ります。
+シークレットが漏れた疑いがあるとき、定期的に入れ替えるとき、シークレットを保存し損ねたときに、`POST /endpoints/{id}/rotate-secret` で新しいシークレットを発行してください。この操作には、`endpoints:write` スコープが要ります。
 
 ```bash
 curl -sS -X POST "$TSUGI_BASE_URL/endpoints/$TSUGI_ENDPOINT_ID/rotate-secret" \
