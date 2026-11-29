@@ -12,8 +12,8 @@
 | [reviewer-rules.md](reviewer-rules.md) | すべての担当 | 守ること、根拠、重さと判定、指摘しないもの、書き換え案の条件、担当がよく犯す誤り、終える前の自己点検 |
 | [output-format.md](output-format.md) | すべての担当、取りまとめ役 | 指摘の書き方、番号、結果のファイルと最後の報告の形、取りまとめの README の形 |
 | [examples.md](examples.md) | すべての担当 | 良い指摘と悪い指摘の例 |
-| [self-review.md](self-review.md) | 書き手、1 人で見るとき | 機械で拾えないもの（仕様にない値、だれの行為か、手順のつながり、書き出し、読者に合った語、文書どうしの一致）を、観点ごとの回に分けて拾う手順 |
-| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/technical.md)（技術の正しさ）、[structure.md](briefs/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/recheck.md)（修正後の確認） |
+| [self-review.md](self-review.md) | 書き手、書き上げ直後のレビューの担当 | 書き上げた直後に、機械で拾えないもの（仕様にない値、だれの行為か、手順のつながり、書き出し、読者に合った語、文書どうしの一致）を、6 つの回に分けて検出する手順 |
+| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/technical.md)（技術の正しさ）、[structure.md](briefs/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/recheck.md)（修正後の確認）、[post-write.md](briefs/post-write.md)（書き上げ直後のレビュー。self-review.md を担当に任せるとき） |
 | 文書のプロファイル | すべての担当 | 文書に固有の決まり（文体、構成の型、例示名、出してはいけない名前、指摘しないもの）。ひな形は [../templates/project-profile.md](../templates/project-profile.md) |
 
 ## 点検スクリプト
@@ -65,7 +65,7 @@ Python のスクリプトは、ダウンロードしたファイルのあるフ�
 
 ### 3. 担当を立てられないとき
 
-サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。書き上げた直後に書き手が自分で読み直すときは、[self-review.md](self-review.md) の 6 つの回を使います。
+サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。書き上げた直後に書き手が行うレビュー（SKILL.md の手順 D）は、[self-review.md](self-review.md) の 6 つの回を使います。担当を立てられるなら [briefs/post-write.md](briefs/post-write.md) を渡します。
 
 ### 機械の点検とレビューの分担
 

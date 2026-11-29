@@ -15,7 +15,7 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 | 既存の文書を直す | 「手順 B」と [revision-and-review.md](references/revision-and-review.md) |
 | レビューする | 「手順 C」と [review-kit/README.md](review-kit/README.md) |
 | レビューの指摘に対応する | [revision-and-review.md](references/revision-and-review.md) の第 3 節（修正の種類ごとに壊れやすいもの） |
-| 書き上げた後の読み直し（1 人で） | [review-kit/self-review.md](review-kit/self-review.md) |
+| 書き上げた直後のレビュー（書き手が行う） | 「手順 D」と [review-kit/self-review.md](review-kit/self-review.md)。担当を立てるなら [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) |
 | 仕上げの確認 | [failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md) のチェックリスト |
 
 文書に固有の決まり（文体、構成の型、例示名、出してはいけない名前、用語、一次資料、文書に固有の検査）は、文書の **プロファイル** に書きます。ひな形は [templates/project-profile.md](templates/project-profile.md) です。文書のリポジトリにプロファイルがあれば最初に読み、このスキルの一般の基準と食い違うときはプロファイルに従います。
@@ -32,7 +32,7 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 8. **手順は、読者が書いたとおりに実行して動くようにする。** 実行する端末・権限・通信の経路を書く。作る前に使わない、消した後に使わない。状態を変える設定は変える前の値に戻す。設定は ON/OFF の前後の差を見せる。クイックスタートは、前の手順の出力を次の手順で使い、作る・確かめる・片付けるまで一巡させる。→ [hands-on-and-verification.md](references/hands-on-and-verification.md)
 9. **構成 → 事実 → 図・画面・コード → 日本語 → 機械の点検と通読、の順に進める。** 構成の変更は 1 回にまとめ、直後に継ぎ目（移した段落の指示語、付け替えた番号の中身、手順の前後関係）を確かめる。→ [document-structure.md](references/document-structure.md)
 10. **修正で足した文ほど誤りやすい。** 直した文は一次資料で確かめ、前後の段落と同じ対象を扱う節を読み、同じ言い方・同じ形を文書全体（図の中、ほかの章を含む）で探す。→ [revision-and-review.md](references/revision-and-review.md)
-11. **機械で数えられるものはスクリプトで数え、中身は人が読む。** スクリプトが拾うのは決まった語の形だけで、仕様にない値、だれの行為か分からない文、つながらない手順は拾えない。機械の点検が 0 件でも、本文を読むレビューは省けない。1 人で書き上げるときも、[review-kit/self-review.md](review-kit/self-review.md) の回に分けた読み直しを行う。「すべて」「0 件」は、範囲を決めて数えてから書く。
+11. **機械で数えられるものはスクリプトで数え、中身は人が読む。** スクリプトが拾うのは決まった語の形だけで、仕様にない値、だれの行為か分からない文、つながらない手順は拾えない。機械の点検が 0 件でも、本文を読むレビューは省けない。書き上げたら、手順 D で機械で拾えないものを検出してから渡す。「すべて」「0 件」は、範囲を決めて数えてから書く。
 
 ## 手順
 
@@ -43,8 +43,7 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 3. 一次資料で事実を集める。出典の URL を開き、主張の書かれた箇所を控える。
 4. 書く。導入は主題の事実から、主張は肯定の形で先に、略語は初出で展開する。
 5. 図・画面・手順を作り、本文と一致させる。
-6. 点検スクリプトを流す。候補が 0 件でも、[review-kit/self-review.md](review-kit/self-review.md) の 6 つの回（仕様との突き合わせ、手順をなぞる、だれの行為か、書き出し、読者に合った語、文書どうしの一致）で読み直し、チェックリストで確かめ、頭から通読する。
-7. 要確認と仮置きの一覧を、作業の報告として依頼者に返す。
+6. 書き上げたら、渡す前に手順 D のレビューを行う。省かない。
 
 ### B. 既存の文書を直す
 
@@ -57,6 +56,16 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 ### C. レビューする
 
 [review-kit/README.md](review-kit/README.md) に従います。観点（技術、構成、日本語、実践の部の手順、図とリンク）ごとに担当を分け、担当には観点ごとの依頼文（[review-kit/briefs/](review-kit/briefs/)）を渡します。サブエージェントを使えない環境では、観点ごとに読み直しの回を分けて、1 人で同じ手順を行います。大きな文書は、機械の点検を全体に流し、本文は抜き取りから始めます。
+
+### D. 書き上げた直後にレビューする
+
+文書を書いたエージェントは、依頼者に渡す前に、自分の文書をレビューして問題を検出し、直します。手順は [review-kit/self-review.md](review-kit/self-review.md) です。
+
+1. 点検スクリプト（`check-tech-writing.mjs`、使える環境なら `check_ja.py`、`doc_links.py`）を流す。候補を直す。
+2. 機械で拾えないものを検出する。サブエージェントを立てられるなら、新しい担当に [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) を渡して任せる（書いた本人は自分の推測を見落としやすい）。立てられないなら、self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）を、回を分けて自分で行う。
+3. 指摘を作業用のファイル（成果物の外）に書き出してから直す。直した文を一次資料で確かめ、点検スクリプトを流し直す。
+4. チェックリスト（[failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md)）で確かめ、頭から通読する。
+5. 依頼者への報告に、回ごとの指摘と直した件数、残したものとその理由、要確認と仮置きの一覧を書く。
 
 ## 点検スクリプト
 
