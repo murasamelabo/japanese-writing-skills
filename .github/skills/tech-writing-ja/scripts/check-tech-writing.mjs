@@ -13,7 +13,9 @@
 //   --genre blog         technical blog post: lessonTone is not reported, and previewOpen is not
 //                        checked in the title and the first section (see references/genres/blog.md)
 //   --genre report       report addressed to superiors: keigo (いたします etc.) is not reported
-//                        (see references/genres/investigation-report.md section 12)
+//                        (see references/genres/investigation-report.md section 4)
+//   --genre devdocs      developer docs and API reference: the default rules apply as they are
+//                        (see references/genres/dev-docs.md section 7)
 //   --json               print JSON instead of text
 //   --strict             exit code 1 when any item (other than the figTop2 ratio) is found
 //
@@ -56,7 +58,7 @@ for (let i = 0; i < args.length; i++) {
   else if (!a.startsWith('--')) targets.push(a);
 }
 if (!targets.length) {
-  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog|report] [--json] [--strict]');
+  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog|report|devdocs] [--json] [--strict]');
   process.exit(0);
 }
 

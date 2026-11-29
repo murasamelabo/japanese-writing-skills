@@ -7,7 +7,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
 | スキル | 担当 |
 |---|---|
 | [japanese-context-writing](.github/skills/japanese-context-writing/SKILL.md) | 日本語全般。目的、読み手、語り手、媒体に合わせて、語・助詞・敬語・文末・構成を選ぶ。AI 自身の返答、利用者の名義の下書き、メール、案内、解説、要約、随筆、スライドの言い回し、指摘の返し方、上位者や依頼者に宛てる報告書と提案書（書き手と受け手の関係から段と依頼の形を決める）、書き手・読み手・目的・形式・読み方から文体と整理と情報量を決める文書の設計（報告書、提案書、議事録、勉強会のスライド、商品説明、プレスリリースなどの型）を扱う |
-| [tech-writing-ja](.github/skills/tech-writing-ja/SKILL.md) | 日本語の技術文書（技術書の章、技術ブログ、設計書、手順書、開発者ドキュメント、API リファレンス）。筆者の視点、技術文書の日本語の 7 原則、図・画面と本文の一致、一次資料での事実確認、実機手順の前後関係、章の構成、観点を分けたレビュー、書き手の読み直しの手順（機械で拾えないもの）、点検スクリプト |
+| [tech-writing-ja](.github/skills/tech-writing-ja/SKILL.md) | 日本語の技術文書（技術書の章、技術ブログ、設計書、手順書、開発者ドキュメント、API リファレンス、調査・分析レポート）。筆者の視点、技術文書の日本語の 7 原則、図・画面と本文の一致、一次資料での事実確認、実機手順の前後関係、章の構成、観点を分けたレビュー、書き手の読み直しの手順（機械で拾えないもの）、点検スクリプト |
 
 2 つは併せて使う前提です。技術文書では、構成・事実・図・手順・レビューを tech-writing-ja が、言い回しの細かな判断を japanese-context-writing が受け持ちます。点検スクリプトは、日本語全般の候補を `check_ja.py`、技術文書に固有の候補を `check-tech-writing.mjs` が見ます。
 
@@ -18,14 +18,34 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
 
 ## 構成
 
+資料は、分ける軸ごとにフォルダーを分けています。
+
 ```text
 .github/skills/
-  japanese-context-writing/   SKILL.md、references/、scripts/check_ja.py
-  tech-writing-ja/            SKILL.md、references/、review-kit/、templates/、scripts/
+  japanese-context-writing/
+    SKILL.md
+    references/
+      design/      文書の設計（5 つの軸と 24 の型の索引）、書き手と読み手の関係、形式・媒体（スライド、媒体）、組み立て
+      language/    語、類義語、文法、立場、敬語と対人配慮、受け手への伝わり方
+      revision/    推敲の候補と採否、例
+      research/    判断の根拠にした研究と、読み手の実験
+    scripts/check_ja.py
+  tech-writing-ja/
+    SKILL.md
+    references/
+      principles/  どの技術文書にも当てはまる観点（日本語、正確さ、構成、視点と図、実践の手順、修正、チェックリスト）
+      genres/      文書の型の資料（開発者ドキュメント、技術ブログ、調査・分析レポート）。同じ 8 節の章立て
+    review-kit/
+      briefs/timing/     いつ頼むかの依頼文（書き上げ直後、修正後の確認）
+      briefs/viewpoint/  何を見るかの依頼文（技術、日本語、手順、構成、図とリンク）
+    templates/、scripts/
+evals/                          スキルあり／なしの比較の記録（当時のパスのまま残しています）
 tests/
   test_check_ja.py             check_ja.py のテスト
   test_tech_writing_scripts.py tech-writing-ja のスクリプトの動作確認
 ```
+
+文書の型（報告書、ブログなど）、形式（スライドなど）、書き手と読み手の関係（上位者に宛てるなど）は別の軸です。型の資料には型に固有のことだけを書き、形式と関係で決まることは、それぞれの資料に任せます。
 
 ## 置き方
 

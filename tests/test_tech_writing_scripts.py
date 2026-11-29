@@ -170,6 +170,19 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("［強い評価］効果は絶大でした。", text)
         self.assertIn("［参考資料］https://example.com/a?utm_source=x", text)
 
+    def test_review_worklist_devdocs_genre_lists_endpoints(self):
+        doc = self.dir / "api.md"
+        doc.write_text(
+            "# API リファレンス\n\n## GET /v1/spaces\n\n施設の一覧を返します。\n\n"
+            "## POST /v1/reservations\n\n予約を作ります。\n", encoding="utf-8")
+        table = self.dir / "api.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "devdocs", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目　開発者ドキュメントの観点", text)
+        self.assertIn("［エンドポイント］GET /v1/spaces", text)
+        self.assertIn("［エンドポイント］POST /v1/reservations", text)
+        self.assertIn("片付ける", text)
+
     def test_review_worklist_report_genre_adds_report_pass(self):
         doc = self.dir / "investigation.md"
         doc.write_text(

@@ -15,8 +15,10 @@ description: '日本語の技術文書（技術書の章、技術ブログ（Qii
 | 既存の文書を直す | 「手順 B」と [revision-and-review.md](references/principles/revision-and-review.md) |
 | レビューする | 「手順 C」と [review-kit/README.md](review-kit/README.md) |
 | レビューの指摘に対応する | [revision-and-review.md](references/principles/revision-and-review.md) の第 3 節（修正の種類ごとに壊れやすいもの） |
-| 技術ブログの記事を書く・直す | [references/genres/blog.md](references/genres/blog.md)。一般の規則のうち、ブログで緩めるもの（筆者の経験と動機、「〜しましょう」、冒頭の予告、「あなた」）と、緩めないもの（事実の確認、版・時点・環境）を先に読む |
-| 調査・分析レポート、障害の事後報告を書く・直す | [references/genres/investigation-report.md](references/genres/investigation-report.md)。要約の型、確かさの段階、原因の書き方、優先度の付け方、対策の表、判断事項の型。役員や上位者に宛てるなら、第 12 節と japanese-context-writing の「上位者・依頼者に宛てる報告書と提案書」で、段と依頼の形を決める |
+| 文書の型に合わせて書く・直す | 型の資料（[references/genres/](references/genres/README.md)）。どの資料も同じ 8 節の章立てで、第 7 節に一般の規則との違い、第 8 節にレビューで見ることがある |
+| 開発者ドキュメント、API リファレンス、クイックスタートを書く・直す | [references/genres/dev-docs.md](references/genres/dev-docs.md)。ガイドとリファレンスの分担、リファレンスの並び、クイックスタートの一巡 |
+| 技術ブログの記事を書く・直す | [references/genres/blog.md](references/genres/blog.md)。第 7 節で、ブログで緩める規則（筆者の経験と動機、「〜しましょう」、冒頭の予告、「あなた」）と緩めない規則（事実の確認、版・時点・環境）を先に読む |
+| 調査・分析レポート、障害の事後報告を書く・直す | [references/genres/investigation-report.md](references/genres/investigation-report.md)。要約の型、確かさの段階、原因の書き方、優先度の付け方、対策の表、判断事項の型。役員や上位者に宛てるなら、段と依頼の形は japanese-context-writing の「書き手と読み手の関係」の第 2 節で決める |
 | 書き上げた直後のレビュー（書き手が行う） | 「手順 D」と [review-kit/self-review.md](review-kit/self-review.md)。担当を立てるなら [review-kit/briefs/timing/post-write.md](review-kit/briefs/timing/post-write.md) |
 | 仕上げの確認 | [failure-patterns-and-checklist.md](references/principles/failure-patterns-and-checklist.md) のチェックリスト |
 
@@ -78,8 +80,8 @@ description: '日本語の技術文書（技術書の章、技術ブログ（Qii
 文書を書いたエージェントは、渡す前に、自分の文書をレビューして問題を検出し、直します。これは書き手の自己点検で、呼び出し側が別の担当に行わせるレビュー（上の節）の前段です。手順は [review-kit/self-review.md](review-kit/self-review.md) です。
 
 1. 点検スクリプト（`check-tech-writing.mjs`、使える環境なら `check_ja.py`、`doc_links.py`）を流す。候補を直す。
-2. 作業表を作る（技術ブログなら `--genre blog`、調査・分析レポートなら `--genre report` を付ける）：`python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業用のフォルダー>/<文書のファイル名>.worklist.md`。6 つの回で判断する対象が 1 行ずつ並ぶ。
-3. 機械で拾えないものを検出する。self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）を回を分けて行い、作業表のすべての行の「判断」の欄を、行ごとに固有の理由で埋める。
+2. 作業表を作る（型の資料がある型なら `--genre` を付ける。技術ブログは `blog`、調査・分析レポートは `report`、開発者ドキュメントは `devdocs`）：`python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業用のフォルダー>/<文書のファイル名>.worklist.md`。6 つの回で判断する対象が 1 行ずつ並ぶ。
+3. 機械で拾えないものを検出する。self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）と、型の資料があれば 7 回目（型の資料の第 8 節）を、回を分けて行い、作業表のすべての行の「判断」の欄を、行ごとに固有の理由で埋める。
 4. 判断を書き終えてから直す。直した文を一次資料で確かめ、点検スクリプトを流し直す。`review_worklist.py --check <作業表>` が「すべて埋まっています」と返すまで、手順 D を終えない。
 5. チェックリスト（[failure-patterns-and-checklist.md](references/principles/failure-patterns-and-checklist.md)）で確かめ、頭から通読する。
 6. 開いた資料の記録を、作業用のフォルダーに `<文書のファイル名>.sources.md` として残す。資料ごとに、名前と URL、開いた手段（原文、要約で取得、検索結果だけ、開けなかった）、日付、その資料で確かめた主張を 1 行ずつ書く。判断や意図は書かない。
@@ -109,7 +111,7 @@ python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> [-
 | `inventory_diff.py` | 組み替えの前後で、なくなったもの |
 | `code_objects.py` | 手順のコードの、作る・使う・消すの前後関係 |
 | `fill_brief.py` | レビューの依頼文の欄を埋める |
-| `review_worklist.py` | 書き上げ直後のレビュー（手順 D）の作業表。一次資料に見つからない値、コード ブロックの並び、主語のない「〜ます。」の文、見出しの直後の 2 文と前置きで始まる段落、略語を、判断の欄つきで並べる。`--check` は判断の欄が空の行があれば終了コード 1。`--genre blog` で、ブログの観点（題、冒頭、強い評価の文、参考資料のリンク、宣伝、口調）の 7 回目を足す。`--genre report` で、調査・分析レポートの観点（要約の数、原因を言い切る文、人に頼る対策、判断事項の項、対策の表の空欄）の 7 回目を足す |
+| `review_worklist.py` | 書き上げ直後のレビュー（手順 D）の作業表。一次資料に見つからない値、コード ブロックの並び、主語のない「〜ます。」の文、見出しの直後の 2 文と前置きで始まる段落、略語を、判断の欄つきで並べる。`--check` は判断の欄が空の行があれば終了コード 1。`--genre blog` で、ブログの観点（題、冒頭、強い評価の文、参考資料のリンク、宣伝、口調）の 7 回目を足す。`--genre report` で、調査・分析レポートの観点（要約の数、原因を言い切る文、人に頼る対策、判断事項の項、対策の表の空欄）の 7 回目を足す。`--genre devdocs` で、開発者ドキュメントの観点（エンドポイントごとの並び、エラーの欄、クイックスタートの一巡と権限、ガイドとリファレンスの一致）の 7 回目を足す |
 
 文書のリポジトリの根に `.tech-writing-ja.json` を置くと、`check-tech-writing.mjs` と `doc_stats.py` が自動で読みます（略語の一覧、展開しない略語、出してはいけない名前、図と画面の接頭辞など）。例は [templates/tech-writing-ja.json](templates/tech-writing-ja.json) です。
 
@@ -134,15 +136,19 @@ python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> [-
 
 | ファイル | 内容 |
 |---|---|
+| **どの技術文書にも当てはまる観点（principles/）** | |
 | [references/principles/author-voice-and-figures.md](references/principles/author-voice-and-figures.md) | 読者は第三者、いまの記事として書く、前付けと保守の記録、図の語り方、図の断り書き、図と本文の一致（分岐の向き、図の中の文字）、画面の切り取りと要点の表、表の使い方 |
 | [references/principles/plain-ja-and-terminology.md](references/principles/plain-ja-and-terminology.md) | 文体、読者への指示と呼び方、段落の頭の前置き、技術文書の日本語の 7 原則と例、略語の初出展開、用語と表記の統一、硬い語の言い換え、否定の連続、文末のくり返し、メモ書きの表 |
-| [references/principles/document-structure.md](references/principles/document-structure.md) | 章の型と部の役割、基本と詳細の切り分け、標準と実装の区別、概念図の置き方、見出しと節の大きさ、案内の行とリンク、まとめ、構成を変えるときの継ぎ目、開発者ドキュメントと API リファレンスの型 |
+| [references/principles/document-structure.md](references/principles/document-structure.md) | 章の型と部の役割、基本と詳細の切り分け、標準と実装の区別、概念図の置き方、見出しと節の大きさ、案内の行とリンク、まとめ、構成を変えるときの継ぎ目 |
 | [references/principles/accuracy-and-sources.md](references/principles/accuracy-and-sources.md) | 事実を述べる文ごとに確かめること、言い切りすぎ、一般の記述の当てはめ、版の違いとセキュリティ更新、出典の付け方、一次資料、根拠の台帳、仕様の欠けと要確認の置き場所 |
-| [references/genres/blog.md](references/genres/blog.md) | 技術ブログ：緩める規則と緩めない規則、題、冒頭、語り手と事実・意見の分け方、口調、構成、根拠とリンク、おわりに、記事の種類ごとの要点、書き上げ後に見ること（Qiita と Zenn の人気記事 17 本の分析から） |
-| [references/genres/investigation-report.md](references/genres/investigation-report.md) | 調査・分析レポートと障害の事後報告：構成、1 ページの要約の型、確かさの段階、原因の層と確かめ方、原因に見えて違ったもの、優先度の付け方、対策の表、判断事項の型、数の示し方、経緯の表、結び、口調、書き上げ後に見ること（評判の報告書の分析から） |
-| [references/principles/hands-on-and-verification.md](references/principles/hands-on-and-verification.md) | 実践の部の組み立て、ON/OFF の比較、試験用のオブジェクトと手順の前後関係、実行する場所と通信の経路、コードの正しさ、コードと画面の一致、例示名、クイックスタートとチュートリアル |
+| [references/principles/hands-on-and-verification.md](references/principles/hands-on-and-verification.md) | 実践の部の組み立て、ON/OFF の比較、試験用のオブジェクトと手順の前後関係、実行する場所と通信の経路、コードの正しさ、コードと画面の一致、例示名 |
 | [references/principles/revision-and-review.md](references/principles/revision-and-review.md) | 作業の順序、修正の種類ごとに壊れやすいもの、同じ形の検索、ファイルの形式の保ち方、対応の記録、レビューの進め方、抜き取り、終わりの目安 |
 | [references/principles/failure-patterns-and-checklist.md](references/principles/failure-patterns-and-checklist.md) | 避ける失敗の 9 類型と、段階ごとのチェックリスト |
+| **文書の型（genres/）** | |
+| [references/genres/README.md](references/genres/README.md) | 文書の型の資料の一覧、共通の 8 節の章立て、資料を足すときの決まり |
+| [references/genres/dev-docs.md](references/genres/dev-docs.md) | 開発者ドキュメントと API リファレンス：はじめに・クイックスタート・ガイド・リファレンスの分担、リファレンスの並び、クイックスタートの一巡、ガイドの判断の表 |
+| [references/genres/blog.md](references/genres/blog.md) | 技術ブログ：題・冒頭・本題・おわりにの組み立て、事実と意見の分け方、根拠とリンク、記事の種類ごとの要点、口調、緩める規則と緩めない規則、書き上げ後に見ること（Qiita と Zenn の人気記事 17 本の分析から） |
+| [references/genres/investigation-report.md](references/genres/investigation-report.md) | 調査・分析レポートと障害の事後報告：構成、1 ページの要約の型、確かさの段階、原因の層と確かめ方、原因に見えて違ったもの、優先度の付け方、対策の表、判断事項の型、数の示し方、未確定の事項の区分、経緯の表、結び、口調、書き上げ後に見ること（評判の報告書の分析から） |
 | [review-kit/](review-kit/README.md) | 観点ごとのレビューの手引き、担当の共通ルール、出力の形、良い指摘と悪い指摘の例、依頼文、書き手の読み直し（[self-review.md](review-kit/self-review.md)）、機械の点検とレビューの分担 |
 | [templates/](templates/project-profile.md) | 文書のプロファイルのひな形と、点検スクリプトの設定の例 |
 | [scripts/](scripts/) | 点検スクリプト |
