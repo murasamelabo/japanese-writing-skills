@@ -130,7 +130,17 @@ class TechWritingScripts(unittest.TestCase):
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 1)
         table.write_text(text.replace("|  |\n", "| OK |\n"), encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("種類のない OK", result.stdout)
+        table.write_text(text.replace("|  |\n", "| OK：システム |\n"), encoding="utf-8")
         self.assertIn("すべて埋まって", self.py("review_worklist.py", "--check", str(table)))
+        other = self.dir / "other.md"
+        other.write_text("# 別\n", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), str(other), "--out", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 2)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ Kakeru API には、本番とサンドボックスの 2 つの環境がありま
 | 環境 | ベース URL | API キーの接頭辞 | 特徴 |
 |---|---|---|---|
 | 本番 | `https://api.kakeru.example/v2` | `kk_live_` | 実際の予約が作られる |
-| サンドボックス | `https://sandbox.api.kakeru.example/v2` | `kk_test_` | 決済は発生しない。データは毎日 04:00（日本時間）にリセットされる。リクエストは毎秒 2 件まで |
+| サンドボックス | `https://sandbox.api.kakeru.example/v2` | `kk_test_` | 決済は発生しない。データは毎日 04:00（日本時間）にリセットされる。リクエストは毎秒 2 リクエストまで |
 
 管理画面は `https://console.kakeru.example` です。
 
@@ -55,7 +55,7 @@ Webhook で送られるイベントの ID には `evt_` が付きます。
 
 ### 1.4 SDK と CLI
 
-公式の SDK は、Node.js 用（`@kakeru/node`、Node 18 以上）と Python 用（`kakeru`、Python 3.9 以上）があります。ほかの言語では、REST API を直接呼びます。このドキュメントのコードは、どの言語でも読み替えやすいよう、curl と Node.js の標準機能で書いています。
+公式の SDK は、Node.js 用（`@kakeru/node`、Node 18 以上）と Python 用（`kakeru`、Python 3.9 以上）があります。ほかの言語では、REST API を直接呼んでください。このドキュメントのコードは、どの言語でも読み替えやすいよう、curl と Node.js の標準機能で書いています。
 
 CLI の `kakeru` コマンドは、`npm i -g @kakeru/cli` でインストールします。Webhook の受信を手元で試す使い方は、[6.6 手元の開発環境で受け取る](#webhook-local)にあります。
 
@@ -63,9 +63,9 @@ CLI の `kakeru` コマンドは、`npm i -g @kakeru/cli` でインストール�
 
 ## 2. クイックスタート
 
-サンドボックスで、スペースの確認、枠の確認、予約の作成、予約の確認、取消までを一巡します。所要時間は 10 分ほどです。コマンドは bash と curl で書いてあります。
+この章の手順で、サンドボックスにおけるスペースの確認、枠の確認、予約の作成、予約の確認、取消までを一巡できます。コマンドは bash と curl で書いてあります。
 
-サンドボックスのリクエストは毎秒 2 件までなので、コマンドは 1 つずつ実行してください。データは毎日 04:00（日本時間）にリセットされるため、試した予約が残ることはありません。
+サンドボックスは毎秒 2 リクエストまでなので、コマンドは 1 つずつ実行してください。データは毎日 04:00（日本時間）にリセットされるため、試した予約が残ることはありません。
 
 ### 2.1 API キーを発行する
 
@@ -81,7 +81,7 @@ export KAKERU_BASE='https://sandbox.api.kakeru.example/v2'
 
 ### 2.2 スペースを確認する
 
-会議室のスペースを一覧します。
+会議室のスペースを一覧するには、次のコマンドを実行してください。
 
 ```bash
 curl -s "$KAKERU_BASE/spaces?type=meeting_room" \
@@ -121,7 +121,7 @@ export SPACE_ID='spc_example01'
 
 ### 2.3 空いている枠を確認する
 
-2026 年 12 月 1 日の 10:00 から 11:00 までの枠を取得します。日時の `+09:00` に含まれる `+` は URL では別の意味を持つため、curl の `--data-urlencode` で符号化します。
+2026 年 12 月 1 日の 10:00 から 11:00 までの枠を取得するには、次のコマンドを実行してください。日時の `+09:00` に含まれる `+` は URL では別の意味を持つため、curl の `--data-urlencode` で符号化しています。
 
 ```bash
 curl -s -G "$KAKERU_BASE/spaces/$SPACE_ID/slots" \
@@ -153,27 +153,36 @@ curl -s -G "$KAKERU_BASE/spaces/$SPACE_ID/slots" \
 }
 ```
 
-予約するのは、連続した枠です。ここでは `slt_example01` と `slt_example02` の 2 枠（1 時間）を使います。実際のレスポンスで開始時刻が現在から 1 時間以内の枠しか返らないときは、`from` と `to` を後の日付に変えてください。取消は開始の 1 時間前までしかできず、2.6 の手順が通らなくなります。
+予約するのは、連続した枠です。ここでは `slt_example01` と `slt_example02` の 2 枠（1 時間）を使います。実際のレスポンスから、連続した 2 枠の `id` を選び、環境変数に入れてください。
+
+```bash
+export SLOT_1='slt_example01'
+export SLOT_2='slt_example02'
+```
+
+取消は開始の 1 時間前までしかできません。開始まで 1 時間以上ある枠を選び、例の日付がすでに過ぎているときは、`from` と `to` を先の日付に変えてください。そうしないと、[2.6](#quickstart-cancel) の取消が通りません。
 
 ### 2.4 予約を作る
 
-`Idempotency-Key` ヘッダーには、リクエストごとに決めた一意の文字列を入れます。通信が途中で切れて結果が分からないときに、同じキーで送り直しても、予約が二重に作られません。仕組みは [5.4 Idempotency-Key で二重の作成を防ぐ](#idempotency)にあります。クイックスタートをやり直すときは、値を変えてください。
+`Idempotency-Key` ヘッダーに、リクエストごとに決めた一意の文字列を入れてください。通信が途中で切れて結果が分からないときに、同じキーで送り直しても、予約が二重に作られません。仕組みは [5.4 Idempotency-Key で二重の作成を防ぐ](#idempotency)にあります。クイックスタートをやり直すときは、値を変えてください。
 
 ```bash
 curl -s -X POST "$KAKERU_BASE/reservations" \
   -H "Authorization: Bearer $KAKERU_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: quickstart-0001" \
-  -d '{
-    "space_id": "spc_example01",
-    "slot_ids": ["slt_example01", "slt_example02"],
-    "customer": {
-      "name": "サンプル 太郎",
-      "email": "taro@example.com"
-    },
-    "attendees": 4,
-    "note": "サンプル株式会社 定例会議"
-  }'
+  -d @- <<EOF
+{
+  "space_id": "$SPACE_ID",
+  "slot_ids": ["$SLOT_1", "$SLOT_2"],
+  "customer": {
+    "name": "サンプル 太郎",
+    "email": "taro@example.com"
+  },
+  "attendees": 4,
+  "note": "サンプル株式会社 定例会議"
+}
+EOF
 ```
 
 作成に成功すると、ステータス コード 201 で予約が返ります。`status` は `confirmed` です。
@@ -199,7 +208,7 @@ curl -s -X POST "$KAKERU_BASE/reservations" \
 }
 ```
 
-返ってきた予約の `id` を環境変数に入れます。
+返ってきた予約の `id` を環境変数に入れてください。
 
 ```bash
 export RESERVATION_ID='rsv_example01'
@@ -213,6 +222,8 @@ curl -s "$KAKERU_BASE/reservations/$RESERVATION_ID" \
 ```
 
 2.4 と同じ内容の予約が返れば、予約は作られています。
+
+<a id="quickstart-cancel"></a>
 
 ### 2.6 予約を取り消す
 
@@ -231,13 +242,13 @@ curl -s -X POST "$KAKERU_BASE/reservations/$RESERVATION_ID/cancel" \
 
 サンドボックスの予約は取消済みで、データも翌朝にリセットされるため、ほかに片付けるものはありません。キーが不要になったときは、管理画面で失効させてください。
 
-本番で使うときは、本番用のキー（`kk_live_` で始まる）を発行し、ベース URL を `https://api.kakeru.example/v2` に変えます。サンドボックス用のキーを本番の URL に送ると 401 が返ります。逆の組み合わせも同じです。次は、[3 章 認証](#auth)でキーの管理を確かめ、[5 章 エラー処理とリトライ](#errors)で、失敗したときの扱いを決めてください。
+本番で使うときは、本番用のキー（`kk_live_` で始まる）を発行し、ベース URL を `https://api.kakeru.example/v2` に変えてください。サンドボックス用のキーを本番の URL に送ると 401 が返ります。逆の組み合わせも同じです。次は、[3 章 認証](#auth)でキーの管理を確かめ、[5 章 エラー処理とリトライ](#errors)で、失敗したときの扱いを決めてください。
 
 <a id="auth"></a>
 
 ## 3. 認証
 
-Kakeru API は API キーで認証します。リクエストごとに、キーを `Authorization` ヘッダーに入れて送ります。
+Kakeru API は API キーで認証します。リクエストごとに、キーを `Authorization` ヘッダーに入れて送ってください。
 
 ```http
 Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
@@ -256,7 +267,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 
 ### 3.2 スコープ
 
-キーには、発行するときにスコープを付けます。リクエストの操作がキーのスコープに含まれないと、403 と `insufficient_scope` が返ります。
+キーを発行するときに、そのキーで許可する操作をスコープで選んでください。リクエストの操作がキーのスコープに含まれないと、403 と `insufficient_scope` が返ります。
 
 | スコープ | 許可される操作 |
 |---|---|
@@ -265,7 +276,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 | `reservations:write` | 予約の作成 |
 | `webhooks:manage` | Webhook の登録、一覧、削除 |
 
-サーバーごとに必要な操作だけを付けたキーを分けると、漏えいしたときの影響を絞れます。たとえば、空き状況の表示だけを行うサーバーのキーには `spaces:read` だけを付けます。
+サーバーごとに、必要な操作だけを付けたキーを分けてください。キーが漏えいしたときの影響を絞れます。たとえば、空き状況の表示だけを行うサーバーのキーには `spaces:read` だけを付けます。
 
 ### 3.3 キーの発行と保管
 
@@ -290,7 +301,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 
 ## 4. 予約の流れ
 
-予約は、スペースの選択、枠の確認、予約の作成の順に進み、必要に応じて更新や取消が加わります。予約の作成までは [2 章 クイックスタート](#quickstart)に動かせる手順があります。この章では、実装で判断が要る点を扱います。
+予約は、スペースの選択、枠の確認、予約の作成の順に進み、必要に応じて更新や取消が加わります。予約の作成までの最短の手順は、[2 章 クイックスタート](#quickstart)にあります。
 
 ### 4.1 状態の移り変わり
 
@@ -309,7 +320,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 
 ### 4.2 空きを確認する
 
-スペースの一覧（`GET /spaces`、スコープ `spaces:read`）で、予約できるスペースを絞り込みます。
+スペースの一覧（`GET /spaces`、スコープ `spaces:read`）で、予約できるスペースを絞り込んでください。
 
 | クエリ | 内容 |
 |---|---|
@@ -317,7 +328,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 | `min_capacity` | この人数以上を収容できるスペース |
 | `status` | `active` または `inactive`。既定は `active` |
 
-スペースが決まったら、枠の一覧（`GET /spaces/{space_id}/slots`、スコープ `spaces:read`）を取得します。
+スペースが決まったら、枠の一覧（`GET /spaces/{space_id}/slots`、スコープ `spaces:read`）を取得してください。
 
 - `from` と `to` は必須で、範囲は最大 14 日です。超えると 400 の `parameter_invalid` が返ります。
 - `available_only` の既定は `true` で、空いている枠だけを返します。埋まった枠も含めて表示したいときは `false` を指定すると、`available` で見分けられます。
@@ -325,7 +336,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 
 ### 4.3 予約を作る
 
-`POST /reservations`（スコープ `reservations:write`）に、次の値を送ります。
+`POST /reservations`（スコープ `reservations:write`）を呼び、次の値を送ってください。
 
 | フィールド | 必須 | 説明 |
 |---|---|---|
@@ -340,7 +351,7 @@ Authorization: Bearer kk_live_xxxxxxxxxxxxxxxx
 
 送った値が条件を満たさないと、400 の `parameter_invalid` か `parameter_missing` が返り、`param` に問題のあるフィールドの名前が入ります。たとえば、`slot_ids` が連続していないとき、`attendees` が `capacity` を超えるときが当てはまります。
 
-作成のリクエストには、`Idempotency-Key` を必ず付けてください。通信の失敗で結果が分からないときに、同じキーで送り直せば、予約が二重にならないためです（[5.4 Idempotency-Key で二重の作成を防ぐ](#idempotency)）。
+作成のリクエストには、`Idempotency-Key` を付けてください。通信の失敗で結果が分からないときに、同じキーで送り直せば、予約が二重にならないためです（[5.4 Idempotency-Key で二重の作成を防ぐ](#idempotency)）。
 
 #### 枠が先に埋まったとき
 
@@ -373,14 +384,14 @@ curl -s -X PATCH "$KAKERU_BASE/reservations/$RESERVATION_ID" \
   -d '{"attendees": 6, "note": "参加者が増えたため変更"}'
 ```
 
-時間やスペースは更新できません。変えるときは、予約を取り消してから、新しく作り直します。
+時間やスペースは更新できません。変えるときは、予約を取り消してから、新しく作り直してください。
 
 - 別の枠への変更は、新しい予約を先に作り、成功を確かめてから元の予約を取り消してください。先に取り消すと、新しい枠を取れなかったときに、元の枠も失います。
 - 元の予約と重なる枠への変更は、先に取り消さないと新しい予約が 409 の `slot_unavailable` になります。取り消した枠はすぐに空くので、ほかの予約に取られる前に、続けて作成してください。
 
 ### 4.6 予約を取り消す
 
-`POST /reservations/{reservation_id}/cancel` で取り消します。`DELETE` ではありません。取消後も、予約は `status` が `cancelled` の履歴として残ります。
+予約の取消には、`POST /reservations/{reservation_id}/cancel` を使ってください。`DELETE` ではありません。取消後も、予約は `status` が `cancelled` の履歴として残ります。
 
 - 取消ができるのは、予約の開始時刻の 1 時間前までです。
 - 開始 1 時間前を切った予約と、すでに取消済みの予約は、409 の `reservation_not_cancellable` になります。
@@ -393,7 +404,7 @@ curl -s -X PATCH "$KAKERU_BASE/reservations/$RESERVATION_ID" \
 
 ## 5. エラー処理とリトライ
 
-Kakeru API は、失敗したリクエストに 4xx か 5xx のステータス コードと、JSON のエラーを返します。実装では、リトライする失敗と、リトライしても結果が変わらない失敗を分け、画面に出す文言は `code` で決めます。
+Kakeru API は、失敗したリクエストに 4xx か 5xx のステータス コードと、JSON のエラーを返します。429、500、503 は、待ってから送り直すと成功することがあります。そのほかの 4xx は、リクエストか設定を直さない限り、同じ結果になります。画面に出す文言は、`code` で決めてください。
 
 ### 5.1 エラーの形
 
@@ -445,7 +456,7 @@ Kakeru API は、失敗したリクエストに 4xx か 5xx のステータス �
 2. 500 と 503 では、待ち時間を 1 秒、2 秒、4 秒、8 秒、16 秒のように倍々にします。複数のクライアントが同じ瞬間に再送して重ならないよう、待ち時間にランダムな揺らぎを加えます。
 3. 5 回リトライしても成功しないときは、失敗として扱い、`request_id` をログに残します。
 
-通信が途中で切れたり、タイムアウトしたりして、結果が分からない場合もリトライの対象です。POST では、元のリクエストと同じ `Idempotency-Key` を付けて送り直します。
+通信が途中で切れたり、タイムアウトしたりして、結果が分からない場合もリトライの対象です。POST では、元のリクエストと同じ `Idempotency-Key` を付けて送り直してください。
 
 Node.js 18 以上の標準の `fetch` で書いた例です。待ち時間の基準（1 秒）と上限は、このコードの設定であり、Kakeru の指定ではありません。
 
@@ -522,11 +533,11 @@ const reservation = await kakeruFetch("/reservations", {
 
 ### 5.4 Idempotency-Key で二重の作成を防ぐ
 
-POST に `Idempotency-Key` ヘッダーを付けると、同じ操作を重ねて実行する危険を避けられます。予約の作成では、付けることを強く勧めます。
+POST に `Idempotency-Key` ヘッダーを付けると、同じ操作を重ねて実行する危険を避けられます。予約の作成では、通信の失敗で予約が二重になるのを防ぐため、付けてください。
 
 - 同じキーは 24 時間有効です。
 - 同じキーで、リクエストの中身が違うものを送ると、422 の `idempotency_key_reused` が返ります。
-- キーには、予約操作ごとに一意になる値（UUID など）を使います。画面の「予約する」を 1 回押すたびに 1 つ作り、ボタンの連打や通信のリトライでは同じ値を使います。
+- キーには、予約操作ごとに一意になる値（UUID など）を使ってください。画面の「予約する」を 1 回押すたびに 1 つ作り、ボタンの連打や通信のリトライでは同じ値を使います。
 
 ### 5.5 レート制限
 
@@ -542,7 +553,7 @@ POST に `Idempotency-Key` ヘッダーを付けると、同じ操作を重ね�
 
 429 には、待つべき秒数を示す `Retry-After` も付きます。
 
-一覧の取得や、スペースごとの枠の取得を繰り返す処理は、`X-RateLimit-Remaining` が 0 に近づいたら、`X-RateLimit-Reset` まで間隔を空けてください。空き状況は、リクエストのたびに取り直すより、自社のサーバーに短時間だけ保持して使い回すと、制限に当たりにくくなります。
+一覧や枠の取得を繰り返す処理は、`X-RateLimit-Remaining` が 0 に近づいたら、`X-RateLimit-Reset` まで間隔を空けてください。
 
 <a id="webhook"></a>
 
@@ -552,7 +563,7 @@ Webhook は、予約の作成や取消などの変化を、Kakeru が HTTPS で�
 
 ### 6.1 Webhook を登録する
 
-管理画面か API で登録します。API では、`POST /webhooks` に `url` と `events` を送ります（スコープ `webhooks:manage`）。一覧は `GET /webhooks`、削除は `DELETE /webhooks/{webhook_id}` です。
+管理画面か API で登録できます。API では、`POST /webhooks` に `url` と `events` を送ります（スコープ `webhooks:manage`）。一覧は `GET /webhooks`、削除は `DELETE /webhooks/{webhook_id}` です。
 
 - `url` は、`https` で始まるものだけです。
 - 登録できる Webhook は、5 個までです。
@@ -621,7 +632,7 @@ Kakeru-Signature: t=1764397201,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56
 
 ### 6.4 受け取りの実装
 
-Node.js 18 以上の標準機能で書いた例です。署名を検証し、イベントを保存して、すぐに 200 を返します。
+Node.js 18 以上の標準機能で書いた例です。署名を検証し、イベントを保存して、すぐに 200 を返すサーバーの例です。
 
 ```js
 import { createServer } from "node:http";
@@ -676,13 +687,13 @@ createServer((req, res) => {
 
 Kakeru が送るイベントは、次の性質を持ちます。受け側は、この性質を前提に作ってください。
 
-- **応答の期限**：受け側は、10 秒以内に 2xx を返します。返らなかった場合、Kakeru は配信に失敗したとみなします。重い処理は、2xx を返したあとに行ってください。
+- **応答の期限**：受け側は、10 秒以内に 2xx を返してください。返らなかった場合、Kakeru は配信に失敗したとみなします。重い処理は、2xx を返したあとに行ってください。
 - **再送**：配信に失敗すると、Kakeru は再送します。再送は 7 回までで、待ち時間は 1 分、5 分、30 分、2 時間、6 時間、12 時間、24 時間の順です。
 - **自動の無効化**：7 回の再送がすべて失敗すると、Kakeru はその Webhook を自動で無効にし、管理者にメールで知らせます。無効になった Webhook には、イベントが配信されなくなります。受け側の障害が長引いたときは、管理者宛てのメールを見逃さないようにしてください。
 - **重複**：同じイベントが複数回届くことがあります。イベントの `id` を保存し、処理済みのものは捨ててください。
 - **順序**：届く順序は、イベントが起きた順序と一致するとは限りません。たとえば、`reservation.cancelled` が `reservation.updated` より先に届くことがあります。
 
-重複と順序の入れ替わりに強い実装にするには、イベントの `data.object` をそのまま信用せず、予約の `id` で `GET /reservations/{reservation_id}` を呼び、最新の状態を取り直して反映します。状態が古い版に戻る事故を防げます。
+重複と順序の入れ替わりに強い実装にするには、イベントの `data.object` をそのまま信用せず、予約の `id` で `GET /reservations/{reservation_id}` を呼び、最新の状態を取り直して反映してください。古い状態で上書きする事故を防げます。
 
 <a id="webhook-local"></a>
 

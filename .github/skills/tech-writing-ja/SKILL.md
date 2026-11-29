@@ -62,7 +62,7 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 文書を書いたエージェントは、依頼者に渡す前に、自分の文書をレビューして問題を検出し、直します。手順は [review-kit/self-review.md](review-kit/self-review.md) です。
 
 1. 点検スクリプト（`check-tech-writing.mjs`、使える環境なら `check_ja.py`、`doc_links.py`）を流す。候補を直す。
-2. 作業表を作る：`python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業用のフォルダー>/worklist.md`。6 つの回で判断する対象が 1 行ずつ並ぶ。
+2. 作業表を作る：`python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業用のフォルダー>/<文書のファイル名>.worklist.md`。6 つの回で判断する対象が 1 行ずつ並ぶ。
 3. 機械で拾えないものを検出する。作業表のすべての行の「判断」の欄を埋める。サブエージェントを立てられるなら、新しい担当に [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) を渡して任せる（書いた本人は自分の推測を見落としやすい）。立てられないなら、self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）を、回を分けて自分で行う。
 4. 判断を書き終えてから直す。直した文を一次資料で確かめ、点検スクリプトを流し直す。`review_worklist.py --check <作業表>` が「すべて埋まっています」と返すまで、手順 D を終えない。
 5. チェックリスト（[failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md)）で確かめ、頭から通読する。

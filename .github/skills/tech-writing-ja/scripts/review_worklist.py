@@ -191,7 +191,7 @@ def build(doc, sources, related):
                  if src is not None else '一次資料を --source で渡していないので、すべてを挙げる。'))
     out.append(section('1 回目　一次資料との突き合わせ', p1note, values(rows, src)))
     out.append(section('2 回目　手順をなぞる', 'コード ブロックを掲載順に並べる。前のブロックの出力（ID）が次のブロックで使われているか、権限が足りるか、一巡するかを判断する。', code_blocks(lines)))
-    out.append(section('3 回目　だれの行為か', '「は」「が」「も」のない「〜ます。」の文。システムの動作、読者の行為、文書の案内のどれかを決める。', subjectless(rows)))
+    out.append(section('3 回目　だれの行為か', '「は」「が」「も」のない「〜ます。」の文。システムの動作、読者の行為、文書の案内のどれかを決め、OK でも「OK：システム」のように種類を書く。', subjectless(rows)))
     out.append(section('4 回目　書き出しと前置き', '各見出しの直後の 2 文と、「なお、」などで始まる段落の頭。予告、目次のくり返し、前置きでないかを判断する。', openings(rows)))
     out.append(section('5 回目　読者に合った語', '本文に出る略語と、その初出。読者が知っている語か、展開が要るかを判断する。読者の呼び方（あなた、〜する方）と教材の語り口もこの回で見る。', acronyms(rows)))
     rel = [(0, f'{p}：同じ事実の値（上限、コード、例の値、用語）が一致するか') for p in related] or [(0, '同じ事実を書いた節どうし（共通の仕様の節と各節）で、値と用語が一致するか')]
@@ -201,14 +201,24 @@ def build(doc, sources, related):
 
 def check(path):
     empty = []
+    bare = []
+    head = ''
     for i, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
+        if line.startswith('## '):
+            head = line
         if not line.startswith('| ') or line.startswith('| #'):
             continue
         cells = [c.strip() for c in re.split(r'(?<!\\)\|', line)[1:-1]]
-        if len(cells) == 4 and cells[0].isdigit() and not cells[3]:
-            empty.append(i)
-    if empty:
-        print(f'判断の欄が空の行: {len(empty)} 件（作業表の {empty[0]} 行目ほか）')
+        if len(cells) == 4 and cells[0].isdigit():
+            if not cells[3]:
+                empty.append(i)
+            elif '3 回目' in head and cells[3].upper() == 'OK':
+                bare.append(i)
+    if empty or bare:
+        if empty:
+            print(f'判断の欄が空の行: {len(empty)} 件（作業表の {empty[0]} 行目ほか）')
+        if bare:
+            print(f'3 回目で種類のない OK: {len(bare)} 件（作業表の {bare[0]} 行目ほか）。「OK：システム」「OK：案内」のように書く')
         return 1
     print('判断の欄はすべて埋まっています。')
     return 0
@@ -226,7 +236,13 @@ def main():
         return check(a.check)
     if not a.doc or not a.out:
         ap.error('文書と --out が要ります（確かめるときは --check）')
-    Path(a.out).write_text(build(a.doc, a.source, a.related), encoding='utf-8')
+    out = Path(a.out)
+    if out.exists():
+        first = out.read_text(encoding='utf-8-sig').split('\n', 1)[0]
+        if not first.endswith('：' + a.doc):
+            print(f'{out} は別の文書の作業表です（{first}）。文書ごとに別のファイル名にしてください。', file=sys.stderr)
+            return 2
+    out.write_text(build(a.doc, a.source, a.related), encoding='utf-8')
     print(f'作業表を書きました: {a.out}')
     return 0
 
