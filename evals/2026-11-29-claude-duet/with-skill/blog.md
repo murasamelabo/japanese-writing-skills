@@ -79,6 +79,11 @@ Duet が承認なしで進めるのは、読む、下書きする、準備する
 
 ## 参考資料
 
-- Anthropic, "Introducing Claude Duet", https://claude.com/resources/articles/claude-duet （公式ページ）
+- Anthropic, "Introducing Claude Duet", https://claude.com/resources/articles/claude-duet （公式ページ。要約で内容を確かめました）
+
+## 関連する報道
+
+次の 2 本は、筆者が本文を開いて確かめていません。発表を伝える報道として挙げます。
+
 - TechCrunch, 2026-10-22, https://techcrunch.com/2026/10/22/claude-duet-app-is-anthropics-bet-on-agents/
 - Android Central, https://www.androidcentral.com/apps-software/ai/anthropics-claude-duet-wants-to-do-your-job-while-youre-offline
