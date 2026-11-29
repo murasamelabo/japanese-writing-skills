@@ -11,7 +11,11 @@
 //   --acronyms auto      detect upper-case acronyms automatically (ignores acronymsIgnore and a built-in list)
 //   --forbid REGEX       a pattern that must not appear in the text (repeatable)
 //   --genre blog         technical blog post: lessonTone is not reported, and previewOpen is not
-//                        checked in the title and the first section (see references/blog.md)
+//                        checked in the title and the first section (see references/genres/blog.md)
+//   --genre report       report addressed to superiors: keigo (いたします etc.) is not reported
+//                        (see references/genres/investigation-report.md section 4)
+//   --genre devdocs      developer docs and API reference: the default rules apply as they are
+//                        (see references/genres/dev-docs.md section 7)
 //   --json               print JSON instead of text
 //   --strict             exit code 1 when any item (other than the figTop2 ratio) is found
 //
@@ -54,7 +58,7 @@ for (let i = 0; i < args.length; i++) {
   else if (!a.startsWith('--')) targets.push(a);
 }
 if (!targets.length) {
-  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog] [--json] [--strict]');
+  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog|report|devdocs] [--json] [--strict]');
   process.exit(0);
 }
 
@@ -93,6 +97,8 @@ const REFS = new RegExp(`^##\\s+(?:${cfg.referencesHeading ?? '参考資料|参�
 const TOC = new RegExp(`^(?:\\*\\*)?(?:${cfg.tocHeading ?? '目次'})(?:\\*\\*)?$|^#{2,3}\\s+(?:${cfg.tocHeading ?? '目次'})\\s*$`);
 const LONG = Number(cfg.longSentence) || 150;
 const BLOG = (opt.genre ?? cfg.genre) === 'blog';
+// a report addressed to superiors uses humble forms (いたします); keigo is not a candidate there
+const REPORT = (opt.genre ?? cfg.genre) === 'report';
 const forbidden = [...(cfg.forbidden ?? []), ...opt.forbid].map(s => {
   try { return new RegExp(s, 'i'); } catch { console.error(`bad --forbid/forbidden pattern ignored: ${s}`); return null; }
 }).filter(Boolean);
@@ -112,6 +118,9 @@ const RULES = {
   // disclaimers about what a figure does not show (principle 4)
   figDisclaimer: /描いていません|描いてい(?:ない|ません)|省いています|省略しています|図には[^。]*(?:ありません|いません)|この図は[^。]*だけを(?:描|示)/,
   // preview / reading-advice openings (principle 1); checked on the first sentence after a heading
+  // a paragraph that starts with a bare label and a full stop or colon ("**結論。** ...", "目的。...", "結論：...")
+  // the label ends in a kanji, katakana or alphanumeric character (not a predicate such as です), then 。
+  runInLabel: /^(?:\*\*)?[^\s。、：:*「」（）()]{0,9}[一-龥ァ-ヶーA-Za-z0-9](?:\*\*)?。(?:\*\*)?\s*\S/,
   previewOpen: /^(?:ここでは|この節では|本節では|この章では|本章では|以下では)|(?:を|について)(?:説明|整理|紹介|解説)します。$|見ていきます|確かめておきます|押さえておくと/,
   // policy-only sentences (principle 5)
   declareOnly: /(?:を|は)(?:区別します|分けて考えます|分けて扱います)。|とみなしません。/,
@@ -144,7 +153,7 @@ const files = [...new Set(targets.flatMap(collect))];
 if (!files.length) { console.log('No Markdown files found.'); process.exit(0); }
 
 const KEYS = ['requesterReply', 'thirdPartySource', 'editorialExcuse', 'labBehindScenes', 'metaFigure',
-  'figDisclaimer', 'previewOpen', 'declareOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
+  'figDisclaimer', 'previewOpen', 'runInLabel', 'declareOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
   'neg3x', 'mono4x', 'longSentence', 'memoEng', 'staleRef', 'unnatural', 'forbidden'];
 const grand = Object.fromEntries([...KEYS, 'unexpandedAcronyms', 'styleMixFiles', 'figTotal', 'figTop2'].map(k => [k, 0]));
 const report = [];
@@ -223,12 +232,13 @@ for (const file of files) {
 
     const trimmed = l.trim();
     if (!trimmed) continue;
+    if (!/^(?:\||>|!\[|<|```|~~~|\s*[-*+] |\s*\d+\. )/.test(l) && RULES.runInLabel.test(noCode.trim())) hits.runInLabel.push(L);
     const isProse = !PROSE_SKIP.test(l);
     const isListOrQuote = /^\s*(?:[-*+] |\d+\. |> )/.test(l);
     if (!isProse && !isListOrQuote) { if (!/^<a /.test(l)) afterHeading = false; continue; }
     const text = noCode.replace(/^\s*(?:[-*+] |\d+\. |> )/, '').replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1');
 
-    if (RULES.keigo.test(text)) hits.keigo.push(L);
+    if (!REPORT && RULES.keigo.test(text)) hits.keigo.push(L);
     if (!BLOG && RULES.lessonTone.test(text)) hits.lessonTone.push(L);
     if (RULES.declareOnly.test(text)) hits.declareOnly.push(L);
     for (const m of text.matchAll(/(.)等(?=[、。のをがはにでもと）\s]|$)/g)) {

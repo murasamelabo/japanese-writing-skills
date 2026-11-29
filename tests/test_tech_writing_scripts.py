@@ -88,7 +88,7 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("old only: 2", out)
 
     def test_fill_brief_refuses_unfilled_fields(self):
-        brief = SKILL / "review-kit" / "briefs" / "structure.md"
+        brief = SKILL / "review-kit" / "briefs" / "viewpoint" / "structure.md"
         result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "fill_brief.py"), str(brief), str(self.dir / "b.md")],
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(result.returncode, 0)
@@ -169,6 +169,54 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("7 回目", text)
         self.assertIn("［強い評価］効果は絶大でした。", text)
         self.assertIn("［参考資料］https://example.com/a?utm_source=x", text)
+
+    def test_review_worklist_devdocs_genre_lists_endpoints(self):
+        doc = self.dir / "api.md"
+        doc.write_text(
+            "# API リファレンス\n\n## GET /v1/spaces\n\n施設の一覧を返します。\n\n"
+            "## POST /v1/reservations\n\n予約を作ります。\n", encoding="utf-8")
+        table = self.dir / "api.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "devdocs", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目　開発者ドキュメントの観点", text)
+        self.assertIn("［エンドポイント］GET /v1/spaces", text)
+        self.assertIn("［エンドポイント］POST /v1/reservations", text)
+        self.assertIn("片付ける", text)
+
+    def test_review_worklist_report_genre_adds_report_pass(self):
+        doc = self.dir / "investigation.md"
+        doc.write_text(
+            "# 調査\n\n## 1. 要約\n\n表示は 2.1 秒から 4.3 秒に延びました。改善の幅は推定で 1 秒です。\n\n"
+            "## 2. 原因\n\n遅さの原因は画像の大きさです。\n\n"
+            "## 3. 対策\n\n| 対策 | 担当 | 期限 |\n|---|---|---|\n| 手順を徹底する |  | 12-01 |\n\n"
+            "## 4. 判断していただきたいこと\n\n- A/B テストを止めてよいか\n", encoding="utf-8")
+        table = self.dir / "investigation.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "report", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目　調査・分析レポートの観点", text)
+        self.assertIn("［要約の数］表示は 2.1 秒から 4.3 秒に延びました。", text)
+        self.assertNotIn("［要約の数］改善の幅は推定", text)
+        self.assertIn("［原因の言い切り］遅さの原因は画像の大きさです。", text)
+        self.assertIn("［人に頼る対策］", text)
+        self.assertIn("［対策の表の空欄］", text)
+        self.assertIn("［判断事項］", text)
+        self.assertIn("原因に見えて違ったもの", text)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_finds_run_in_labels_but_not_sentences(self):
+        doc = self.dir / "labels.md"
+        doc.write_text("# 題\n\n**結論。** 遅くなっています。\n\n目的。原因を調べます。\n\nレスポンスの例です。枠は 30 分です。\n\n宛先：事業部長\n", encoding="utf-8")
+        out = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))
+        self.assertEqual(out["summary"]["runInLabel"], 2)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_report_genre_allows_humble_forms(self):
+        doc = self.dir / "upward.md"
+        doc.write_text("# 報告\n\n12 月 1 日に反映いたします。\n", encoding="utf-8")
+        tech = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))["summary"]
+        report = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json", "--genre", "report"))["summary"]
+        self.assertEqual(tech["keigo"], 1)
+        self.assertEqual(report["keigo"], 0)
 
 
 if __name__ == "__main__":

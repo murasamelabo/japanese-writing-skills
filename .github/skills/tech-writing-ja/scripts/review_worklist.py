@@ -4,7 +4,7 @@
 対象を漏れなく一覧にするだけで、良し悪しは判定しない。判断は人（書き手）が
 各行の「判断」の欄に書く。
 
-  作る:     python -I review_worklist.py <文書> [--source <一次資料> ...] [--genre blog] --out <作業表.md>
+  作る:     python -I review_worklist.py <文書> [--source <一次資料> ...] [--genre blog|report|devdocs] --out <作業表.md>
   確かめる: python -I review_worklist.py --check <作業表.md>
 
 --check は、判断の欄が空の行が残っていれば件数を出して終了コード 1 を返す。
@@ -35,6 +35,13 @@ PREFACE = re.compile(r'^(なお|ちなみに|また|さて|まず)、')
 HEADER = '| # | 行 | 対象 | 判断 |\n|---|---|---|---|\n'
 # ブログの 7 回目：効果や評価を強く言い切る語（比べたものが添えてあるかを判断する）
 STRONG = re.compile(r'絶大|劇的|爆速|爆上|最強|完全|圧倒的|革命|必ず|絶対|全員|すべての|誰でも|ほぼゼロ|一瞬|激減|激変|\d+\s*(?:%|％|倍)')
+# 調査・分析レポートの 7 回目
+SUMMARY_HEAD = re.compile(r'要約|サマリ|概要|結論|エグゼクティブ')
+DECISION_HEAD = re.compile(r'判断|決めて|決定|お願い')
+CAUSE_CLAIM = re.compile(r'原因は|が原因|原因です|原因となって|によるもの(?:です|だ)|に起因|のせいで')
+HEDGE = re.compile(r'推定|未測定|可能性|見込み|未確認|と見て|と考え|らしい|疑い|候補|わかって|分かって|測って|確かめて')
+SOFT_FIX = re.compile(r'注意する|注意を|徹底|確認を強化|ダブル ?チェック|気をつけ|気を付け|意識を高め|周知する')
+NUM = re.compile(r'\d[\d,.]*\s*(?:秒|ms|ミリ秒|%|％|件|人|円|倍|MB|GB|KB|本|台|万|行|px)')
 LINK = re.compile(r'https?://[^\s)>\]]+')
 
 
@@ -194,6 +201,83 @@ def blog_rows(lines, rows):
     return out
 
 
+def report_rows(lines, rows):
+    out = []
+    head = ''
+    in_summary = in_decision = False
+    has_summary = has_decision = has_nonroot = False
+    decision_items = []
+    in_table = fix_table = False
+    for ln, kind, text in rows:
+        if kind == 'heading':
+            head = HEADING.match(text).group(2)
+            level = len(HEADING.match(text).group(1))
+            if level <= 3:
+                in_summary = bool(SUMMARY_HEAD.search(head)) and level <= 2 or (in_summary and level == 3 and not DECISION_HEAD.search(head))
+            in_decision = bool(DECISION_HEAD.search(head))
+            has_summary |= bool(SUMMARY_HEAD.search(head))
+            has_decision |= in_decision
+            has_nonroot |= bool(re.search(r'原因(?:に見えて|では)|違った|除外|問題がなかった|選ばない|やらない', head))
+            continue
+        if kind in ('prose', 'list', 'step', 'table'):
+            plain_line = INLINE_CODE.sub('X', text)
+            for st in sentences(BULLET.sub('', NUMBERED.sub('', plain_line))):
+                if in_summary and kind != 'table' and NUM.search(st) and not HEDGE.search(st):
+                    out.append((ln, f'［要約の数］{st}：本文で推定・未測定・可能性と書いた事柄なら、同じ語を付ける'))
+                if CAUSE_CLAIM.search(st) and not HEDGE.search(st):
+                    out.append((ln, f'［原因の言い切り］{st}：確かさ、寄与を測ったか、確かめ方があるか'))
+                if SOFT_FIX.search(st):
+                    out.append((ln, f'［人に頼る対策］{st}：仕組みの対策に替えられないか'))
+            if in_decision and kind in ('list', 'step', 'table') and not re.match(r'^\s*\|[\s:|-]+\|\s*$', text):
+                decision_items.append(ln)
+        if kind == 'table':
+            if not in_table:
+                fix_table = bool(re.search(r'対策', text))
+                in_table = True
+            elif fix_table and not re.match(r'^\s*\|[\s:|-]+\|\s*$', text):
+                cells = [c.strip() for c in re.split(r'(?<!\\)\|', text)[1:-1]]
+                if any(c in ('', '-', '—', '－') for c in cells):
+                    out.append((ln, f'［対策の表の空欄］{cell(text)[:80]}：担当・期限・状態などが空でないか'))
+        else:
+            in_table = False
+    if not has_summary:
+        out.append((0, '要約の節が見つからない：1 ページの要約があるか（investigation-report.md 第 2.2 節）'))
+    else:
+        out.append((0, '要約に、判断に影響する未確定の事項（確認中、未確認、未調査、推定にとどまる、の区分ごと）と限界（改善の幅は未測定、元の水準に戻るとは言えない、など）がすべてあるか'))
+    if not has_decision:
+        out.append((0, '判断事項の節が見つからない：判断する人に決めてもらうことがあるか'))
+    for ln in decision_items:
+        out.append((ln, '［判断事項］決める人・期限と理由・選択肢・決めない場合がそろっているか'))
+    if not has_nonroot:
+        out.append((0, '原因に見えて違ったもの（変化のなかった指標、選ばない案）の節があるか'))
+    out.append((0, '原因と対策の表の前に、並べ方の根拠が 1 文であるか。寄与を測っていない原因は「確かめる順」になっているか'))
+    out.append((0, '原因ごとに、悪化の始まりと原因の始まりが前後していないか。事業の指標を技術の指標だけのせいにしていないか'))
+    out.append((0, '数：前後の絶対値、分位点と条件があるか。平均と p95 を比べていないか'))
+    out.append((0, '判断の期限、対策の期限、日程の順が合っているか。材料にない前提（試験環境、追加の費用がない）を置いていないか'))
+    return out
+
+
+ENDPOINT = re.compile(r'\b(GET|POST|PUT|PATCH|DELETE)\s+/')
+
+
+def devdocs_rows(lines, rows):
+    out = []
+    endpoints = []
+    for ln, kind, text in rows:
+        if kind == 'heading' and ENDPOINT.search(HEADING.match(text).group(2)):
+            endpoints.append((ln, HEADING.match(text).group(2)))
+    for ln, name in endpoints:
+        out.append((ln, f'［エンドポイント］{name}：何をするか・権限・パラメーター・リクエストの例・レスポンスの例・エラーの並びが、ほかのエンドポイントと同じか。項目がない所に「なし」があるか'))
+    if not endpoints:
+        out.append((0, 'API リファレンスの見出し（GET /… など）が見つからない：リファレンスがあるなら、エンドポイントごとの並びがそろっているか'))
+    out.append((0, 'エラーの欄が、仕様にあるエラーだけか。共通のエラー（認証、権限、レート制限）をエンドポイントごとにくり返していないか'))
+    out.append((0, 'クイックスタートが、作る・確かめる・片付けるまで一巡するか'))
+    out.append((0, '例の値が手順をまたいで同じか。前の手順の出力が、次の手順の入力になっているか'))
+    out.append((0, 'クイックスタートで使う操作の権限が、最初の手順でそろっているか'))
+    out.append((0, 'ガイドとリファレンスで、値・上限・エラー コード・例の ID・用語が同じか。詳しく書く側が 1 つに決まり、もう一方からリンクしているか'))
+    return out
+
+
 def section(title, note, items):
     s = f'## {title}\n\n{note}\n\n'
     if not items:
@@ -224,8 +308,12 @@ def build(doc, sources, related, genre=None):
     out.append(section('5 回目　読者に合った語', '本文に出る略語と、その初出。読者が知っている語か、展開が要るかを判断する。読者の呼び方（あなた、〜する方）と教材の語り口もこの回で見る。', acronyms(rows)))
     rel = [(0, f'{p}：同じ事実の値（上限、コード、例の値、用語）が一致するか') for p in related] or [(0, '同じ事実を書いた節どうし（共通の仕様の節と各節）で、値と用語が一致するか')]
     out.append(section('6 回目　文書どうしの一致', '突き合わせる相手ごとに 1 行。食い違いがあれば判断の欄に書く。', rel))
+    if genre == 'report':
+        out.append(section('7 回目　調査・分析レポートの観点', '調査・分析レポートで見ること（references/genres/investigation-report.md の第 8 節）。要約の数、原因を言い切る文、人に頼る対策、判断事項の項、対策の表の空欄は 1 行ずつ挙げる。', report_rows(lines, rows)))
     if genre == 'blog':
-        out.append(section('7 回目　ブログの観点', '技術ブログの記事で見ること（references/blog.md の第 10 節）。強い評価の文と参考資料のリンクは 1 行ずつ挙げる。', blog_rows(lines, rows)))
+        out.append(section('7 回目　ブログの観点', '技術ブログの記事で見ること（references/genres/blog.md の第 8 節）。強い評価の文と参考資料のリンクは 1 行ずつ挙げる。', blog_rows(lines, rows)))
+    if genre == 'devdocs':
+        out.append(section('7 回目　開発者ドキュメントの観点', '開発者ドキュメントで見ること（references/genres/dev-docs.md の第 8 節）。API リファレンスのエンドポイントは 1 行ずつ挙げる。', devdocs_rows(lines, rows)))
     return '\n'.join(out)
 
 
@@ -279,7 +367,7 @@ def main():
     ap.add_argument('--source', action='append', default=[], help='一次資料（仕様書など）。複数可')
     ap.add_argument('--related', action='append', default=[], help='同じ事実を書いたほかの文書。複数可')
     ap.add_argument('--out', help='作業表の出力先')
-    ap.add_argument('--genre', choices=['blog'], help='blog：技術ブログの観点（7 回目）を足す')
+    ap.add_argument('--genre', choices=['blog', 'report', 'devdocs'], help='blog：技術ブログ、report：調査・分析レポート、devdocs：開発者ドキュメントの観点（7 回目）を足す')
     ap.add_argument('--check', metavar='作業表', help='判断の欄が埋まっているかを確かめる')
     a = ap.parse_args()
     if a.check:

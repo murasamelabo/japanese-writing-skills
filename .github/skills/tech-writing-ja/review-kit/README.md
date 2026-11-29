@@ -2,7 +2,7 @@
 
 技術文書の章を、観点ごとに担当を分けてレビューするための手引きです。担当は、サブエージェント（ハーネスが別の担当を立てられる場合）でも、人でも、1 人の作業者が観点ごとに読み直す形でもかまいません。軽いモデルの担当でも根拠のそろった指摘を出せるよう、観点ごとの依頼文（ブリーフ）、共通のルール、指摘の書き方、良い指摘と悪い指摘の例、機械で数える点検スクリプトをまとめています。
 
-書き方と直し方の基準は、スキルの `references/` にあります。特に [failure-patterns-and-checklist.md](../references/failure-patterns-and-checklist.md) の 9 類型が、レビューの観点の元です。
+書き方と直し方の基準は、スキルの `references/` にあります。特に [failure-patterns-and-checklist.md](../references/principles/failure-patterns-and-checklist.md) の 9 類型が、レビューの観点の元です。
 
 ## ファイル
 
@@ -13,7 +13,7 @@
 | [output-format.md](output-format.md) | すべての担当、取りまとめ役 | 指摘の書き方、番号、結果のファイルと最後の報告の形、取りまとめの README の形 |
 | [examples.md](examples.md) | すべての担当 | 良い指摘と悪い指摘の例 |
 | [self-review.md](self-review.md) | 書き手、書き上げ直後のレビューの担当 | 書き上げた直後に、機械で拾えないもの（仕様にない値、だれの行為か、手順のつながり、書き出し、読者に合った語、文書どうしの一致）を、6 つの回に分けて検出する手順 |
-| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/technical.md)（技術の正しさ）、[structure.md](briefs/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/recheck.md)（修正後の確認）、[post-write.md](briefs/post-write.md)（書き上げ直後のレビュー。self-review.md を担当に任せるとき） |
+| [briefs/](briefs/) | 観点ごとの担当 | 観点ごとの依頼文：[technical.md](briefs/viewpoint/technical.md)（技術の正しさ）、[structure.md](briefs/viewpoint/structure.md)（構成と情報の漏れ）、[japanese.md](briefs/viewpoint/japanese.md)（技術文書の日本語）、[hands-on.md](briefs/viewpoint/hands-on.md)（実践の部の手順）、[figures-links.md](briefs/viewpoint/figures-links.md)（図・画面・リンク・番号）、[recheck.md](briefs/timing/recheck.md)（修正後の確認）、[post-write.md](briefs/timing/post-write.md)（書き上げ直後のレビュー。self-review.md を担当に任せるとき） |
 | 文書のプロファイル | すべての担当 | 文書に固有の決まり（文体、構成の型、例示名、出してはいけない名前、指摘しないもの）。ひな形は [../templates/project-profile.md](../templates/project-profile.md) |
 
 ## 点検スクリプト
@@ -66,7 +66,7 @@ Python のスクリプトは、ダウンロードしたファイルのあるフ�
 
 ### 3. 担当を立てられないとき
 
-サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。書き上げた直後のレビューは、書き手の自己点検（SKILL.md の手順 D、[self-review.md](self-review.md)）と、呼び出し側が別の新しい担当に [briefs/post-write.md](briefs/post-write.md) で行わせるレビューの 2 段です。エージェントに文書を書かせる側は、書く担当とレビューする担当を必ず分けて呼び出します（SKILL.md の「書く担当とレビューする担当を分ける」）。
+サブエージェントを使えないハーネスや、1 人で見るときは、観点ごとに **読み直しの回を分けます**。1 回で全部の観点を見ようとすると、技術の確認に気を取られて日本語を見落とします。順序の目安は、技術 → 実践の部の手順 → 図とリンク → 構成 → 日本語。各回で、そのブリーフの「手順」と「見落としやすいもの」に従い、結果を output-format.md の形で書きます。書き上げた直後のレビューは、書き手の自己点検（SKILL.md の手順 D、[self-review.md](self-review.md)）と、呼び出し側が別の新しい担当に [briefs/timing/post-write.md](briefs/timing/post-write.md) で行わせるレビューの 2 段です。エージェントに文書を書かせる側は、書く担当とレビューする担当を必ず分けて呼び出します（SKILL.md の「書く担当とレビューする担当を分ける」）。
 
 ### 機械の点検とレビューの分担
 
