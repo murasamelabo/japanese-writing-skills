@@ -189,6 +189,13 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("［判断事項］", text)
         self.assertIn("原因に見えて違ったもの", text)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_finds_run_in_labels_but_not_sentences(self):
+        doc = self.dir / "labels.md"
+        doc.write_text("# 題\n\n**結論。** 遅くなっています。\n\n目的。原因を調べます。\n\nレスポンスの例です。枠は 30 分です。\n\n宛先：事業部長\n", encoding="utf-8")
+        out = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))
+        self.assertEqual(out["summary"]["runInLabel"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

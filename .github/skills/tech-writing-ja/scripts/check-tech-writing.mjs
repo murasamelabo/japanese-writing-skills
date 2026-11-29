@@ -112,6 +112,9 @@ const RULES = {
   // disclaimers about what a figure does not show (principle 4)
   figDisclaimer: /描いていません|描いてい(?:ない|ません)|省いています|省略しています|図には[^。]*(?:ありません|いません)|この図は[^。]*だけを(?:描|示)/,
   // preview / reading-advice openings (principle 1); checked on the first sentence after a heading
+  // a paragraph that starts with a bare label and a full stop or colon ("**結論。** ...", "目的。...", "結論：...")
+  // the label ends in a kanji, katakana or alphanumeric character (not a predicate such as です), then 。
+  runInLabel: /^(?:\*\*)?[^\s。、：:*「」（）()]{0,9}[一-龥ァ-ヶーA-Za-z0-9](?:\*\*)?。(?:\*\*)?\s*\S/,
   previewOpen: /^(?:ここでは|この節では|本節では|この章では|本章では|以下では)|(?:を|について)(?:説明|整理|紹介|解説)します。$|見ていきます|確かめておきます|押さえておくと/,
   // policy-only sentences (principle 5)
   declareOnly: /(?:を|は)(?:区別します|分けて考えます|分けて扱います)。|とみなしません。/,
@@ -144,7 +147,7 @@ const files = [...new Set(targets.flatMap(collect))];
 if (!files.length) { console.log('No Markdown files found.'); process.exit(0); }
 
 const KEYS = ['requesterReply', 'thirdPartySource', 'editorialExcuse', 'labBehindScenes', 'metaFigure',
-  'figDisclaimer', 'previewOpen', 'declareOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
+  'figDisclaimer', 'previewOpen', 'runInLabel', 'declareOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
   'neg3x', 'mono4x', 'longSentence', 'memoEng', 'staleRef', 'unnatural', 'forbidden'];
 const grand = Object.fromEntries([...KEYS, 'unexpandedAcronyms', 'styleMixFiles', 'figTotal', 'figTop2'].map(k => [k, 0]));
 const report = [];
@@ -223,6 +226,7 @@ for (const file of files) {
 
     const trimmed = l.trim();
     if (!trimmed) continue;
+    if (!/^(?:\||>|!\[|<|```|~~~|\s*[-*+] |\s*\d+\. )/.test(l) && RULES.runInLabel.test(noCode.trim())) hits.runInLabel.push(L);
     const isProse = !PROSE_SKIP.test(l);
     const isListOrQuote = /^\s*(?:[-*+] |\d+\. |> )/.test(l);
     if (!isProse && !isListOrQuote) { if (!/^<a /.test(l)) afterHeading = false; continue; }
