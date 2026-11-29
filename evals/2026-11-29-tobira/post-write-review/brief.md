@@ -7,7 +7,7 @@
 1. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/self-review.md`（6 つの回と拾い方。この依頼の本体）
 2. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/reviewer-rules.md` の第 1〜3 節（してよいこと、根拠、重さ）
 3. `/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/review-kit/output-format.md` の第 1 節（指摘の形）
-4. 判断の基準：`/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/references/plain-ja-and-terminology.md` の第 1 節と第 3 節、`accuracy-and-sources.md` の第 9 節、`hands-on-and-verification.md` の第 9 節
+4. 判断の基準：`/home/user/japanese-writing-skills/.github/skills/tech-writing-ja/references/plain-ja-and-terminology.md` の第 1 節と第 3 節、`accuracy-and-sources.md` の第 6.1 節と第 9 節、`hands-on-and-verification.md` の第 9 節
 
 ## 対象
 
