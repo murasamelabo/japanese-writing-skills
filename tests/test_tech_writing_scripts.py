@@ -196,6 +196,15 @@ class TechWritingScripts(unittest.TestCase):
         out = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))
         self.assertEqual(out["summary"]["runInLabel"], 2)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_report_genre_allows_humble_forms(self):
+        doc = self.dir / "upward.md"
+        doc.write_text("# 報告\n\n12 月 1 日に反映いたします。\n", encoding="utf-8")
+        tech = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))["summary"]
+        report = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json", "--genre", "report"))["summary"]
+        self.assertEqual(tech["keigo"], 1)
+        self.assertEqual(report["keigo"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

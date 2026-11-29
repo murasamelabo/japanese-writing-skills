@@ -12,6 +12,8 @@
 //   --forbid REGEX       a pattern that must not appear in the text (repeatable)
 //   --genre blog         technical blog post: lessonTone is not reported, and previewOpen is not
 //                        checked in the title and the first section (see references/blog.md)
+//   --genre report       report addressed to superiors: keigo (いたします etc.) is not reported
+//                        (see references/investigation-report.md section 12)
 //   --json               print JSON instead of text
 //   --strict             exit code 1 when any item (other than the figTop2 ratio) is found
 //
@@ -54,7 +56,7 @@ for (let i = 0; i < args.length; i++) {
   else if (!a.startsWith('--')) targets.push(a);
 }
 if (!targets.length) {
-  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog] [--json] [--strict]');
+  console.log('Usage: node check-tech-writing.mjs <file-or-dir> [...] [--max-details 40] [--config PATH] [--acronyms A,B|auto] [--forbid REGEX] [--genre blog|report] [--json] [--strict]');
   process.exit(0);
 }
 
@@ -93,6 +95,8 @@ const REFS = new RegExp(`^##\\s+(?:${cfg.referencesHeading ?? '参考資料|参�
 const TOC = new RegExp(`^(?:\\*\\*)?(?:${cfg.tocHeading ?? '目次'})(?:\\*\\*)?$|^#{2,3}\\s+(?:${cfg.tocHeading ?? '目次'})\\s*$`);
 const LONG = Number(cfg.longSentence) || 150;
 const BLOG = (opt.genre ?? cfg.genre) === 'blog';
+// a report addressed to superiors uses humble forms (いたします); keigo is not a candidate there
+const REPORT = (opt.genre ?? cfg.genre) === 'report';
 const forbidden = [...(cfg.forbidden ?? []), ...opt.forbid].map(s => {
   try { return new RegExp(s, 'i'); } catch { console.error(`bad --forbid/forbidden pattern ignored: ${s}`); return null; }
 }).filter(Boolean);
@@ -232,7 +236,7 @@ for (const file of files) {
     if (!isProse && !isListOrQuote) { if (!/^<a /.test(l)) afterHeading = false; continue; }
     const text = noCode.replace(/^\s*(?:[-*+] |\d+\. |> )/, '').replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1');
 
-    if (RULES.keigo.test(text)) hits.keigo.push(L);
+    if (!REPORT && RULES.keigo.test(text)) hits.keigo.push(L);
     if (!BLOG && RULES.lessonTone.test(text)) hits.lessonTone.push(L);
     if (RULES.declareOnly.test(text)) hits.declareOnly.push(L);
     for (const m of text.matchAll(/(.)等(?=[、。のをがはにでもと）\s]|$)/g)) {

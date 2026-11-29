@@ -16,7 +16,7 @@ description: '日本語の技術文書（技術書の章、技術ブログ（Qii
 | レビューする | 「手順 C」と [review-kit/README.md](review-kit/README.md) |
 | レビューの指摘に対応する | [revision-and-review.md](references/revision-and-review.md) の第 3 節（修正の種類ごとに壊れやすいもの） |
 | 技術ブログの記事を書く・直す | [references/blog.md](references/blog.md)。一般の規則のうち、ブログで緩めるもの（筆者の経験と動機、「〜しましょう」、冒頭の予告、「あなた」）と、緩めないもの（事実の確認、版・時点・環境）を先に読む |
-| 調査・分析レポート、障害の事後報告を書く・直す | [references/investigation-report.md](references/investigation-report.md)。要約の型、確かさの段階、原因の書き方、優先度の付け方、対策の表、判断事項の型 |
+| 調査・分析レポート、障害の事後報告を書く・直す | [references/investigation-report.md](references/investigation-report.md)。要約の型、確かさの段階、原因の書き方、優先度の付け方、対策の表、判断事項の型。役員や上位者に宛てるなら、第 12 節と japanese-context-writing の「上位者・依頼者に宛てる報告書と提案書」で、段と依頼の形を決める |
 | 書き上げた直後のレビュー（書き手が行う） | 「手順 D」と [review-kit/self-review.md](review-kit/self-review.md)。担当を立てるなら [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) |
 | 仕上げの確認 | [failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md) のチェックリスト |
 
@@ -102,7 +102,7 @@ python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> [-
 
 | スクリプト | 何を見るか |
 |---|---|
-| `check-tech-writing.mjs` | 書き手の視点の混入、図のメタな説明、予告の書き出し、図の断り書き、否定の重なり、同じ文末の連続、メモ書きの表、略語の未展開、文体の混在、敬語と教材の口調、出してはいけない名前。`--strict` は候補があれば終了コード 1（CI 向け）。`--genre blog`（または設定の `"genre": "blog"`）で、教材の口調を候補から外し、題と最初の節の予告を見ない |
+| `check-tech-writing.mjs` | 書き手の視点の混入、図のメタな説明、予告の書き出し、図の断り書き、否定の重なり、同じ文末の連続、メモ書きの表、略語の未展開、文体の混在、敬語と教材の口調、出してはいけない名前。`--strict` は候補があれば終了コード 1（CI 向け）。`--genre blog`（または設定の `"genre": "blog"`）で、教材の口調を候補から外し、題と最初の節の予告を見ない。`--genre report` で、上位者に宛てる報告書の謙譲語（いたします）を候補から外す |
 | `doc_stats.py` | BOM と改行コード、節の数、図と画面の番号、参考資料の未使用と未定義、案内の行、長い文、日本語の原則の候補、出してはいけない名前 |
 | `doc_links.py` | アンカーの重複、リンク切れ、リンクの文言の節番号と見出しの食い違い、目次と見出し、ほかのファイルとのリンク |
 | `split_ranges.py` | レビューの範囲の分割 |
