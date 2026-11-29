@@ -1,0 +1,13 @@
+{
+  "$comment": "check-tech-writing.mjs と doc_stats.py の設定の例。文書のリポジトリの根に .tech-writing-ja.json として置くと、両方のスクリプトが自動で読む（--config で別の場所も指定できる）。使わないキーは消してよい。",
+  "acronyms": [],
+  "acronymsAdd": ["NC", "KCC", "ISTG", "PAC", "SPN"],
+  "acronymsIgnore": ["OS", "URL", "PDF"],
+  "forbidden": ["example-lab\\.internal", "\\bcap-\\w", "C:\\\\lab\\\\"],
+  "figurePrefix": "図",
+  "screenPrefix": "画面",
+  "referencesHeading": "参考資料|参考文献|References",
+  "tocHeading": "目次",
+  "guideLines": ["さらに詳しく：", "実機で確かめる：", "前提："],
+  "longSentence": 150
+}

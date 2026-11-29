@@ -1,0 +1,110 @@
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / ".github"
+    / "skills"
+    / "japanese-context-writing"
+    / "scripts"
+    / "check_ja.py"
+)
+spec = importlib.util.spec_from_file_location("check_ja", SCRIPT)
+assert spec is not None and spec.loader is not None
+check_ja = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = check_ja
+spec.loader.exec_module(check_ja)
+
+
+class CheckDraftTests(unittest.TestCase):
+    def test_double_honorific_candidates(self):
+        findings = check_ja.check("部長がお読みになられました。\n先生がおっしゃられたとおりです。")
+        self.assertEqual([(f.line, f.text) for f in findings], [(1, "お読みになられ"), (2, "おっしゃられ")])
+        self.assertEqual(check_ja.check("お伺いします。先生はお読みになっていらっしゃいます。"), [])
+
+    def test_ending_runs_stop_at_separators(self):
+        lines = "資料を作成します。\n明日送付します。\nその後に確認します。"
+        findings = check_ja.check(lines)
+        self.assertEqual([(f.line, f.category) for f in findings], [(3, "文末")])
+        self.assertEqual(check_ja.check(lines.replace("明日", "\n明日")), [])
+        self.assertEqual(check_ja.check(lines.replace("その後", "# 見出し\nその後")), [])
+
+    def test_second_sasete_is_only_a_candidate(self):
+        findings = check_ja.check("予約させていただきます。\n会議室を利用させていただきます。")
+        self.assertEqual([(f.line, f.category) for f in findings], [(2, "敬語の繰り返し")])
+        self.assertIn("必要な箇所は残してください", findings[0].advice)
+        self.assertEqual(check_ja.check("会議室を利用させていただきます。"), [])
+
+    def test_quoted_and_sample_text(self):
+        text = (
+            "> お読みになられました。\n"
+            "「おっしゃられた」ではなく「おっしゃった」と書きました。\n"
+            "~~~~text\n"
+            "おっしゃられた。\n"
+            "~~~\n"
+            "おっしゃられた。\n"
+            "~~~~\n"
+            "| おっしゃられた | させていただきます |"
+        )
+        self.assertEqual(check_ja.check(text), [])
+
+    def test_report_line_after_fenced_block(self):
+        findings = check_ja.check("```text\nお読みになられました。\n```\nおっしゃられたのですか。")
+        self.assertEqual([(f.line, f.text) for f in findings], [(4, "おっしゃられ")])
+
+    def test_stretched_verb_and_repetition_candidates(self):
+        single = "単なる通知ではなく、手順の案内です。\n対象を確認する必要があります。"
+        self.assertEqual(check_ja.check(single), [])
+        repeated = (
+            "設定の変更を行います。\n"
+            "単なる高速化ではなく、自動化の拡張です。\n"
+            "調査にとどまらず、修復も支援します。\n"
+            "権限の棚卸しが重要です。\n"
+            "監査ログの保持も重要です。\n"
+            "解除条件の設計も重要になります。\n"
+        )
+        findings = check_ja.check(repeated)
+        self.assertEqual(
+            [(f.line, f.category, f.text) for f in findings],
+            [
+                (1, "機能動詞の候補", "変更を行い"),
+                (3, "定型対比の重なり", "対比の定型表現が2回"),
+                (6, "表現の重なり", "「重要」系の結びが3回"),
+            ],
+        )
+        self.assertEqual(check_ja.check("「設定の変更を行います」と表示されます。"), [])
+
+    def test_file_json_and_no_rewrite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "draft.txt"
+            body = "先生がお読みになられました。\n"
+            path.write_text(body, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-X", "utf8", "-B", str(SCRIPT), "--json", str(path)],
+                capture_output=True, encoding="utf-8", check=True,
+            )
+            finding, = json.loads(result.stdout)
+            self.assertEqual((finding["line"], finding["category"]), (1, "敬語の形"))
+            self.assertEqual(path.read_text(encoding="utf-8"), body)
+
+    def test_invalid_input_fails_without_result(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "not-utf8.txt"
+            path.write_bytes(b"\xff")
+            result = subprocess.run(
+                [sys.executable, "-X", "utf8", "-B", str(SCRIPT), "--json", str(path)],
+                capture_output=True, encoding="utf-8",
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("本文を読み込めません", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

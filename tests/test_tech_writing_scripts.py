@@ -1,0 +1,111 @@
+"""Smoke tests for the tech-writing-ja scripts.
+
+Run from the repository root:  python -m unittest discover -s tests
+The Node.js checker is skipped when node is not installed.
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1] / ".github" / "skills" / "tech-writing-ja"
+SCRIPTS = SKILL / "scripts"
+
+SAMPLE = """# 第1章 例
+
+**目次**
+
+- [1. 概要：例の仕組み](#ch01-overview)
+- [2. 基本：例の流れ](#ch01-basics)
+
+<a id="ch01-overview" name="ch01-overview"></a>
+## 1. 概要：例の仕組み
+
+ここでは DNS の仕組みを説明します。この図には矢印を描いていません。
+
+**図1-1** 例の図
+
+![図1-1 例の図](missing.png)
+
+左から右へたどります。
+
+<a id="ch01-basics" name="ch01-basics"></a>
+## 2. 基本：例の流れ
+
+### 2.1 例の節
+
+詳しくは[2.2節](#ch01-overview)を見ます[1]。
+
+## 参考資料
+
+- [1] 例の資料。https://example.com/
+- [2] 使っていない資料。https://example.com/2
+"""
+
+
+def run(*args):
+    return subprocess.run([*args], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+
+class TechWritingScripts(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.doc = self.dir / "01-sample.md"
+        self.doc.write_bytes(SAMPLE.replace("\n", "\r\n").encode("utf-8-sig"))
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def py(self, name, *args):
+        return run(sys.executable, "-I", str(SCRIPTS / name), *args)
+
+    def test_doc_stats_reports_format_numbers_and_candidates(self):
+        out = self.py("doc_stats.py", str(self.doc))
+        self.assertIn("BOM: True", out)
+        self.assertIn("LF-only lines: 0", out)
+        self.assertIn("unused [2]", out)
+        self.assertIn("ここでは DNS", out)
+        self.assertIn("図には矢印を描いていません", out)
+
+    def test_doc_links_finds_broken_image_and_title_mismatch(self):
+        out = self.py("doc_links.py", str(self.doc), "--root", str(self.dir))
+        self.assertIn("missing.png", out)
+        self.assertIn("[MISMATCH]", out)
+        self.assertIn("TOC entries: 2", out)
+
+    def test_split_ranges_keeps_parts_apart(self):
+        out = self.py("split_ranges.py", str(self.doc), "--max", "500")
+        self.assertIn("part 1", out)
+        self.assertIn("part 2", out)
+
+    def test_inventory_diff_reports_loss(self):
+        new = self.dir / "new.md"
+        new.write_text(SAMPLE.replace("- [2] 使っていない資料。https://example.com/2\n", ""), encoding="utf-8")
+        out = self.py("inventory_diff.py", str(self.doc), str(new))
+        self.assertIn("old only: 2", out)
+
+    def test_fill_brief_refuses_unfilled_fields(self):
+        brief = SKILL / "review-kit" / "briefs" / "structure.md"
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "fill_brief.py"), str(brief), str(self.dir / "b.md")],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unfilled fields", result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_finds_preview_disclaimer_meta_figure_and_acronym(self):
+        out = run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(self.doc), "--json")
+        items = json.loads(out)["files"][0]["items"]
+        for key in ("previewOpen", "figDisclaimer", "metaFigure", "unexpandedAcronyms"):
+            self.assertIn(key, items)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_strict_exit_code(self):
+        result = subprocess.run(["node", str(SCRIPTS / "check-tech-writing.mjs"), str(self.doc), "--strict"], capture_output=True)
+        self.assertEqual(result.returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
