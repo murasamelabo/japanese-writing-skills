@@ -29,6 +29,7 @@
 | `python scripts/inventory_diff.py <旧版> <新版>` | 2 つの版の、アンカー・画像・キャプション・表・コード・参考資料・見出しの集合を比べ、なくなったものを出す（組み替えの後） |
 | `python scripts/code_objects.py <ファイル> [--from 見出し]` | コード ブロックが作る・変える・使う・消すオブジェクトを節の順に並べ、作る前の使用や消した後の使用の候補に印を付ける |
 | `python scripts/fill_brief.py <ブリーフ> <出力> KEY=値 …` | ブリーフの `{KEY}` の欄を埋める。埋め残しがあると止まる |
+| `python scripts/review_worklist.py <文書> --source <一次資料> --out <作業表>` | 書き上げ直後のレビューの作業表。機械で判定できない対象を、判断の欄つきで並べる。`--check <作業表>` は空の行があれば終了コード 1 |
 | `python <japanese-context-writing>/scripts/check_ja.py <ファイル> --include-lists --long 150`（使える環境で） | 日本語全般の候補（同じ文末の連続、否定の重なり、予告の前置き、機能動詞、長い文）。日本語の担当に渡す |
 
 Python のスクリプトは、ダウンロードしたファイルのあるフォルダーから実行しない、`-I` を付けて実行する（`python -I scripts/doc_stats.py …`）と安全です。

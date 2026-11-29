@@ -106,6 +106,32 @@ class TechWritingScripts(unittest.TestCase):
         result = subprocess.run(["node", str(SCRIPTS / "check-tech-writing.mjs"), str(self.doc), "--strict"], capture_output=True)
         self.assertEqual(result.returncode, 1)
 
+    def test_review_worklist_lists_targets_and_checks_judgements(self):
+        doc = self.dir / "guide.md"
+        doc.write_text(
+            "# ガイド\n\n## 1. はじめに\n\nこのガイドは開発者向けです。次の内容を順に説明します。\n\n"
+            "なお、v1 は終了しました。\n\n429 が返ったときは、数秒待ってから実行し直します。\n"
+            "Kakeru は、通知を再送します。\n\n`limit` と `data` を使います。\n\n"
+            "```json\n{ \"id\": \"spc_example01\", \"wrapper\": [] }\n```\n",
+            encoding="utf-8")
+        spec = self.dir / "spec.md"
+        spec.write_text("limit は 1〜100。id は spc_ で始まる。\n", encoding="utf-8")
+        table = self.dir / "worklist.md"
+        self.py("review_worklist.py", str(doc), "--source", str(spec), "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("`data`（一次資料に見つからない）", text)
+        self.assertIn("`wrapper`（一次資料に見つからない）", text)
+        self.assertNotIn("`limit`（", text)
+        self.assertIn("数秒待ってから実行し直します。", text)
+        self.assertNotIn("通知を再送します。 |", text)
+        self.assertIn("次の内容を順に説明します。", text)
+        self.assertIn("［段落の頭］なお、", text)
+        result = subprocess.run([sys.executable, "-I", str(SCRIPTS / "review_worklist.py"), "--check", str(table)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 1)
+        table.write_text(text.replace("|  |\n", "| OK |\n"), encoding="utf-8")
+        self.assertIn("すべて埋まって", self.py("review_worklist.py", "--check", str(table)))
+
 
 if __name__ == "__main__":
     unittest.main()

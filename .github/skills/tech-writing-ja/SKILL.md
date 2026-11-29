@@ -62,10 +62,11 @@ description: '日本語の技術文書（技術書の章、技術ブログ、設
 文書を書いたエージェントは、依頼者に渡す前に、自分の文書をレビューして問題を検出し、直します。手順は [review-kit/self-review.md](review-kit/self-review.md) です。
 
 1. 点検スクリプト（`check-tech-writing.mjs`、使える環境なら `check_ja.py`、`doc_links.py`）を流す。候補を直す。
-2. 機械で拾えないものを検出する。サブエージェントを立てられるなら、新しい担当に [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) を渡して任せる（書いた本人は自分の推測を見落としやすい）。立てられないなら、self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）を、回を分けて自分で行う。
-3. 指摘を作業用のファイル（成果物の外）に書き出してから直す。直した文を一次資料で確かめ、点検スクリプトを流し直す。
-4. チェックリスト（[failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md)）で確かめ、頭から通読する。
-5. 依頼者への報告に、回ごとの指摘と直した件数、残したものとその理由、要確認と仮置きの一覧を書く。
+2. 作業表を作る：`python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業用のフォルダー>/worklist.md`。6 つの回で判断する対象が 1 行ずつ並ぶ。
+3. 機械で拾えないものを検出する。作業表のすべての行の「判断」の欄を埋める。サブエージェントを立てられるなら、新しい担当に [review-kit/briefs/post-write.md](review-kit/briefs/post-write.md) を渡して任せる（書いた本人は自分の推測を見落としやすい）。立てられないなら、self-review.md の 6 つの回（一次資料との突き合わせ、手順をなぞる、だれの行為か、書き出しと前置き、読者に合った語、文書どうしの一致）を、回を分けて自分で行う。
+4. 判断を書き終えてから直す。直した文を一次資料で確かめ、点検スクリプトを流し直す。`review_worklist.py --check <作業表>` が「すべて埋まっています」と返すまで、手順 D を終えない。
+5. チェックリスト（[failure-patterns-and-checklist.md](references/failure-patterns-and-checklist.md)）で確かめ、頭から通読する。
+6. 依頼者への報告に、作業表のパス、回ごとの指摘と直した件数、残したものとその理由、要確認と仮置きの一覧を書く。
 
 ## 点検スクリプト
 
@@ -79,6 +80,7 @@ python -I <skill>/scripts/split_ranges.py <ファイル> [--max 500]
 python -I <skill>/scripts/inventory_diff.py <旧版> <新版>
 python -I <skill>/scripts/code_objects.py <ファイル> [--from 見出しの先頭]
 python -I <skill>/scripts/fill_brief.py <ブリーフ> <出力> KEY=値 ...
+python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> --out <作業表>   # --check <作業表> で空の行を確かめる
 ```
 
 | スクリプト | 何を見るか |
@@ -90,6 +92,7 @@ python -I <skill>/scripts/fill_brief.py <ブリーフ> <出力> KEY=値 ...
 | `inventory_diff.py` | 組み替えの前後で、なくなったもの |
 | `code_objects.py` | 手順のコードの、作る・使う・消すの前後関係 |
 | `fill_brief.py` | レビューの依頼文の欄を埋める |
+| `review_worklist.py` | 書き上げ直後のレビュー（手順 D）の作業表。一次資料に見つからない値、コード ブロックの並び、主語のない「〜ます。」の文、見出しの直後の 2 文と前置きで始まる段落、略語を、判断の欄つきで並べる。`--check` は判断の欄が空の行があれば終了コード 1 |
 
 文書のリポジトリの根に `.tech-writing-ja.json` を置くと、`check-tech-writing.mjs` と `doc_stats.py` が自動で読みます（略語の一覧、展開しない略語、出してはいけない名前、図と画面の接頭辞など）。例は [templates/tech-writing-ja.json](templates/tech-writing-ja.json) です。
 

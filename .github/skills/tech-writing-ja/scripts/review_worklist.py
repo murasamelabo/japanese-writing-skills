@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""書き上げた直後のレビュー（SKILL.md の手順 D）の作業表を作る・確かめる。
+
+対象を漏れなく一覧にするだけで、良し悪しは判定しない。判断は人（書き手）が
+各行の「判断」の欄に書く。
+
+  作る:     python -I review_worklist.py <文書> [--source <一次資料> ...] --out <作業表.md>
+  確かめる: python -I review_worklist.py --check <作業表.md>
+
+--check は、判断の欄が空の行が残っていれば件数を出して終了コード 1 を返す。
+判断の欄には「OK」「直した：…」「残す：理由」「要確認：…」のどれかを書く。
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+FENCE = re.compile(r'^\s*(```|~~~)')
+HEADING = re.compile(r'^(#{1,6})\s+(.*)')
+TABLE = re.compile(r'^\s*\|')
+NUMBERED = re.compile(r'^\s*\d+\.\s+')
+BULLET = re.compile(r'^\s*[-*+]\s+')
+INLINE_CODE = re.compile(r'`([^`\n]+)`')
+JSON_KEY = re.compile(r'"([A-Za-z_][A-Za-z0-9_.]*)"\s*:')
+STATUS = re.compile(r'(?<![\d.:/-])([1-5]\d\d)(?![\d.:/-])')
+ACRONYM = re.compile(r'(?<![A-Za-z0-9_`])([A-Z][A-Z0-9]{1,7})(?![A-Za-z0-9_])')
+SENT_END = re.compile(r'(?<=[。！？])')
+# 主語のない「〜ます。」の候補（です・ません・ください・ましょう は除く）
+MASU_END = re.compile(r'(?<!くださ)(?<!ませ)ます。$')
+SUBJECT = re.compile(r'[はがも]')
+# 条件・理由の節（「〜ときは、」「〜場合は、」「〜なら、」）は主語の判定から外す
+CONDITION = re.compile(r'^.*?(?:ときは|ときに|ときには|場合は|場合に|場合には|たら|なら|ので|ため|ためには|には|では)、')
+PREFACE = re.compile(r'^(なお|ちなみに|また|さて|まず)、')
+
+HEADER = '| # | 行 | 対象 | 判断 |\n|---|---|---|---|\n'
+
+
+def cell(text):
+    return text.replace('|', '\\|').replace('\n', ' ').strip()
+
+
+def scan(lines):
+    """行ごとに (行番号, 種類, 本文) を返す。種類は code / heading / table / list / prose。"""
+    out = []
+    in_code = False
+    for i, raw in enumerate(lines, 1):
+        if FENCE.match(raw):
+            in_code = not in_code
+            continue
+        if in_code:
+            out.append((i, 'code', raw))
+        elif not raw.strip() or raw.lstrip().startswith('<!--'):
+            out.append((i, 'blank', raw))
+        elif HEADING.match(raw):
+            out.append((i, 'heading', raw))
+        elif TABLE.match(raw):
+            out.append((i, 'table', raw))
+        elif NUMBERED.match(raw):
+            out.append((i, 'step', raw))
+        elif BULLET.match(raw):
+            out.append((i, 'list', raw))
+        else:
+            out.append((i, 'prose', raw))
+    return out
+
+
+def sentences(text):
+    text = INLINE_CODE.sub(lambda m: m.group(0), text.strip())
+    return [s.strip() for s in SENT_END.split(text) if s.strip()]
+
+
+def values(rows, source_text):
+    seen = {}
+    for ln, kind, text in rows:
+        if kind in ('heading', 'blank'):
+            continue
+        found = []
+        if kind == 'code':
+            found += JSON_KEY.findall(text)
+        else:
+            found += [v for v in INLINE_CODE.findall(text)]
+        found += STATUS.findall(INLINE_CODE.sub(' ', text) if kind != 'code' else '')
+        for v in found:
+            v = v.strip()
+            if len(v) < 2 or v in seen:
+                continue
+            seen[v] = ln
+    rows_out = []
+    for v, ln in seen.items():
+        if source_text is None:
+            rows_out.append((ln, f'`{v}`'))
+        elif v not in source_text:
+            rows_out.append((ln, f'`{v}`（一次資料に見つからない）'))
+    return rows_out
+
+
+def subjectless(rows):
+    out = []
+    for ln, kind, text in rows:
+        if kind not in ('prose', 'list'):
+            continue
+        body = BULLET.sub('', text)
+        for s in sentences(body):
+            plain = INLINE_CODE.sub('X', s)
+            main = plain
+            while CONDITION.match(main):
+                main = CONDITION.sub('', main, count=1)
+            if MASU_END.search(plain) and not SUBJECT.search(main):
+                out.append((ln, s))
+    return out
+
+
+def openings(rows):
+    out = []
+    pending = 0
+    head = ''
+    prev_blank = True
+    for ln, kind, text in rows:
+        if kind == 'heading':
+            pending = 2
+            head = HEADING.match(text).group(2)
+            prev_blank = True
+            continue
+        if kind == 'prose':
+            ss = sentences(text)
+            if pending:
+                for s in ss[:pending]:
+                    out.append((ln, f'［{head}］{s}'))
+                pending = max(0, pending - len(ss))
+            elif prev_blank and ss and PREFACE.match(ss[0]):
+                out.append((ln, f'［段落の頭］{ss[0]}'))
+        elif kind in ('table', 'code', 'step', 'list'):
+            pending = 0
+        prev_blank = kind == 'blank'
+    return out
+
+
+def acronyms(rows):
+    seen = {}
+    for ln, kind, text in rows:
+        if kind in ('code', 'blank'):
+            continue
+        for a in ACRONYM.findall(INLINE_CODE.sub(' ', text)):
+            if a not in seen:
+                seen[a] = (ln, text.strip())
+    return [(ln, f'{a}：初出「{cell(t)[:60]}」') for a, (ln, t) in seen.items()]
+
+
+def code_blocks(lines):
+    out = []
+    in_code = False
+    start = 0
+    buf = []
+    for i, raw in enumerate(lines, 1):
+        if FENCE.match(raw):
+            if in_code:
+                ids = sorted(set(re.findall(r'\b[a-z]{2,5}_[A-Za-z0-9]+\b', '\n'.join(buf))))
+                first = next((b.strip() for b in buf if b.strip()), '')
+                out.append((start, f'{cell(first)[:60]}／ID：{", ".join(ids[:8]) or "なし"}'))
+                buf = []
+            else:
+                start = i
+            in_code = not in_code
+        elif in_code:
+            buf.append(raw)
+    return out
+
+
+def section(title, note, items):
+    s = f'## {title}\n\n{note}\n\n'
+    if not items:
+        return s + '対象なし（0 件）。\n\n'
+    s += HEADER
+    for n, (ln, target) in enumerate(items, 1):
+        s += f'| {n} | {ln} | {cell(target)} |  |\n'
+    return s + '\n'
+
+
+def build(doc, sources, related):
+    lines = Path(doc).read_text(encoding='utf-8-sig').splitlines()
+    rows = scan(lines)
+    src = None
+    if sources:
+        src = '\n'.join(Path(p).read_text(encoding='utf-8-sig') for p in sources)
+    out = [f'# 書き上げ直後のレビューの作業表：{doc}\n',
+           '各行の「判断」に、OK／直した：…／残す：理由／要確認：… のどれかを書く。'
+           '空の行が残っている間は、レビューを終えたことにしない（`--check` で確かめる）。'
+           '回の進め方と判断の基準は review-kit/self-review.md。\n']
+    p1note = ('文書に出る名前と値（インライン コード、例の JSON のキー、ステータス コード）。'
+              + ('一次資料に文字列として見つからないものだけを挙げる。仕様から導けるか、推定かを判断する。'
+                 if src is not None else '一次資料を --source で渡していないので、すべてを挙げる。'))
+    out.append(section('1 回目　一次資料との突き合わせ', p1note, values(rows, src)))
+    out.append(section('2 回目　手順をなぞる', 'コード ブロックを掲載順に並べる。前のブロックの出力（ID）が次のブロックで使われているか、権限が足りるか、一巡するかを判断する。', code_blocks(lines)))
+    out.append(section('3 回目　だれの行為か', '「は」「が」「も」のない「〜ます。」の文。システムの動作、読者の行為、文書の案内のどれかを決める。', subjectless(rows)))
+    out.append(section('4 回目　書き出しと前置き', '各見出しの直後の 2 文と、「なお、」などで始まる段落の頭。予告、目次のくり返し、前置きでないかを判断する。', openings(rows)))
+    out.append(section('5 回目　読者に合った語', '本文に出る略語と、その初出。読者が知っている語か、展開が要るかを判断する。読者の呼び方（あなた、〜する方）と教材の語り口もこの回で見る。', acronyms(rows)))
+    rel = [(0, f'{p}：同じ事実の値（上限、コード、例の値、用語）が一致するか') for p in related] or [(0, '同じ事実を書いた節どうし（共通の仕様の節と各節）で、値と用語が一致するか')]
+    out.append(section('6 回目　文書どうしの一致', '突き合わせる相手ごとに 1 行。食い違いがあれば判断の欄に書く。', rel))
+    return '\n'.join(out)
+
+
+def check(path):
+    empty = []
+    for i, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
+        if not line.startswith('| ') or line.startswith('| #'):
+            continue
+        cells = [c.strip() for c in re.split(r'(?<!\\)\|', line)[1:-1]]
+        if len(cells) == 4 and cells[0].isdigit() and not cells[3]:
+            empty.append(i)
+    if empty:
+        print(f'判断の欄が空の行: {len(empty)} 件（作業表の {empty[0]} 行目ほか）')
+        return 1
+    print('判断の欄はすべて埋まっています。')
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('doc', nargs='?')
+    ap.add_argument('--source', action='append', default=[], help='一次資料（仕様書など）。複数可')
+    ap.add_argument('--related', action='append', default=[], help='同じ事実を書いたほかの文書。複数可')
+    ap.add_argument('--out', help='作業表の出力先')
+    ap.add_argument('--check', metavar='作業表', help='判断の欄が埋まっているかを確かめる')
+    a = ap.parse_args()
+    if a.check:
+        return check(a.check)
+    if not a.doc or not a.out:
+        ap.error('文書と --out が要ります（確かめるときは --check）')
+    Path(a.out).write_text(build(a.doc, a.source, a.related), encoding='utf-8')
+    print(f'作業表を書きました: {a.out}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
