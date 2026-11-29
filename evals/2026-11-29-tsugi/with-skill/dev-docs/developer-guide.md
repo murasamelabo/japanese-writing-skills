@@ -91,7 +91,7 @@ createServer((req, res) => {
 }).listen(3000);
 ```
 
-手元のポート 3000 を、インターネットから HTTPS で届く URL にしてください。HTTPS の公開 URL を発行するトンネルのサービスか、公開しているサーバーを使います。その URL を、環境変数に入れてください。
+手元のポート 3000 を、インターネットから HTTPS で届く URL にしてください。HTTPS の公開 URL を発行するトンネルのサービスか、公開しているサーバーを使ってください。その URL を、環境変数に入れてください。
 
 ```bash
 export ENDPOINT_URL="https://app.example.com/webhooks/tsugi"   # 自分の公開 URL
@@ -124,7 +124,7 @@ EOF
   "description": "quickstart",
   "disabled": false,
   "created_at": "2026-11-29T03:00:00Z",
-  "secret": "whsec_9f2c..."
+  "secret": "whsec_4d1a..."
 }
 ```
 
@@ -132,7 +132,7 @@ EOF
 
 ```bash
 export TSUGI_ENDPOINT_ID="ep_01HZXQS1"          # レスポンスの id
-export TSUGI_WEBHOOK_SECRET="whsec_9f2c..."     # レスポンスの secret
+export TSUGI_WEBHOOK_SECRET="whsec_4d1a..."     # レスポンスの secret
 ```
 
 **手順 4　イベントを送る**
@@ -311,7 +311,7 @@ export function verifySignature(rawBody, headers, secret, toleranceSec = 300) {
 | 時刻の許容を超えている | サーバーの時計のずれを確かめてください。`Tsugi-Timestamp` と現在時刻の差が 5 分を超えると失敗します |
 | ヘッダーを読めていない | Node.js の `req.headers` では、ヘッダー名が小文字です（`tsugi-signature`） |
 
-検証を実装したら、手順 2 の受け取り用のプログラムをこの検証つきのものに替えて動かしてください。手順 3 でエンドポイントを作り直して新しいシークレットを `TSUGI_WEBHOOK_SECRET` に入れ、手順 4 でイベントを送って、配信の `status` が `succeeded` になることを確かめてください。`TSUGI_WEBHOOK_SECRET` を 1 文字変えて受け取り用のプログラムを動かし直し、同じことを行うと、400 が返り、配信の `attempts` に `response_status` 400 が残ります。
+検証を実装したら、クイックスタートの手順 3 でエンドポイントを作り直し、レスポンスの `id` と `secret` を `TSUGI_ENDPOINT_ID` と `TSUGI_WEBHOOK_SECRET` に入れてください。そのあと、動かしている手順 2 の受け取り用のプログラムを止め、同じシェルで、この検証つきのプログラムを動かしてください。手順 4 でイベントを送り、手順 5 で配信の `status` が `succeeded` になることを確かめてください。続けて、`TSUGI_WEBHOOK_SECRET` を 1 文字変えて、検証つきのプログラムを動かし直し、手順 4 と手順 5 をもう一度行うと、プログラムは Tsugi に 400 を返し、配信の `attempts` に `response_status` 400 が残ります。
 
 ### 3.2 再試行と重複・順序
 
@@ -419,8 +419,8 @@ API が返すエラーは、次の形です。分岐には `message` ではな�
 | 404 | `not_found` | いいえ | ID を確かめます |
 | 409 | `idempotency_conflict` | いいえ | 同じ `Idempotency-Key` で、違う本文を送っています。キーか本文を直します |
 | 413 | `payload_too_large` | いいえ | `data` を 256 KB 以内にします |
-| 429 | `rate_limited` | はい。`Retry-After`（秒）の後 | 待ってから送り直します |
-| 500 | `internal_error` | はい。間隔を空けて | 間隔を空けて送り直します |
+| 429 | `rate_limited` | はい。`Retry-After`（秒）の後 | 待ってから、もう一度送ります |
+| 500 | `internal_error` | はい。間隔を空けて | 間隔を空けて、もう一度送ります |
 
 レスポンスの `X-RateLimit-Limit` と `X-RateLimit-Remaining` ヘッダーで、レート制限の状況を確かめられます。制限に近づいたら、送る速さを落としてください。
 
@@ -510,5 +510,5 @@ curl -sS -X POST "$TSUGI_BASE_URL/endpoints/$TSUGI_ENDPOINT_ID/rotate-secret" \
 | エンドポイントが署名を検証し、一致しなければ 2xx 以外を返す | [3.1 節](#31-署名の検証) |
 | 10 秒以内に 2xx を返し、重い処理を後回しにしている | [3.2 節](#32-再試行と重複順序) |
 | `Tsugi-Id` で重複を取り除き、順序に依存しない | [3.2 節](#32-再試行と重複順序) |
-| `POST /events` に `Idempotency-Key` を付け、429 と 500 を再試行している | [3.3 節](#33-エラーの扱い) |
+| `POST /events` に `Idempotency-Key` を付け、429 と 500 では、もう一度送っている | [3.3 節](#33-エラーの扱い) |
 | シークレットを入れ替える手順を決めている | [3.4 節](#34-シークレットの更新) |
