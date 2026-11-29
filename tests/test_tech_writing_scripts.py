@@ -149,6 +149,27 @@ class TechWritingScripts(unittest.TestCase):
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 2)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_blog_genre_relaxes_lesson_tone_and_first_preview(self):
+        doc = self.dir / "blog.md"
+        doc.write_text("# 題\n\nこの記事では、例の使い方を紹介します。\n\n## 1. 使う\n\n一緒に試してみましょう。\n\n## 2. 詳しく\n\nここでは、設定を説明します。\n", encoding="utf-8")
+        tech = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))["summary"]
+        blog = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json", "--genre", "blog"))["summary"]
+        self.assertGreaterEqual(tech["lessonTone"], 1)
+        self.assertEqual(blog["lessonTone"], 0)
+        self.assertEqual(tech["previewOpen"], 2)
+        self.assertEqual(blog["previewOpen"], 1)
+
+    def test_review_worklist_blog_genre_adds_seventh_pass(self):
+        doc = self.dir / "blog.md"
+        doc.write_text("# これ1本で完全マスター\n\n効果は絶大でした。\n\n## 参考資料\n\n- https://example.com/a?utm_source=x\n", encoding="utf-8")
+        table = self.dir / "blog.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "blog", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目", text)
+        self.assertIn("［強い評価］効果は絶大でした。", text)
+        self.assertIn("［参考資料］https://example.com/a?utm_source=x", text)
+
 
 if __name__ == "__main__":
     unittest.main()

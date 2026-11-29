@@ -21,7 +21,7 @@
 
 ## 手順
 
-1. 作業表を作る：`python -I {スキル}/scripts/review_worklist.py {文書} --source {一次資料} --out {結果のパス}`（関連の文書があれば `--related` で渡す）。
+1. 作業表を作る：`python -I {スキル}/scripts/review_worklist.py {文書} --source {一次資料} --out {結果のパス}`（関連の文書があれば `--related` で渡す。技術ブログの記事なら `--genre blog` を付け、`{スキル}/references/blog.md` を判断の基準に加える）。
 2. self-review.md の 1〜6 回目を順に行い、作業表のすべての行の「判断」の欄を埋める。スクリプトが挙げない対象は、各回の拾い方で表に行を足す。
 3. 判断が `直す` の行のうち技術の内容や手順に関わるものは、作業表の後ろに、回ごとに `P1-01`、`P2-01`… と番号を付け、output-format.md の形で書く。根拠は、一次資料の箇所の引用、本文の別の箇所、スキルの基準の節のどれか。
 4. 終える前に `python -I {スキル}/scripts/review_worklist.py --check {結果のパス}` を流し、空の行がないことを確かめる。

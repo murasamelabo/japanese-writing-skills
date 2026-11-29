@@ -4,7 +4,7 @@
 対象を漏れなく一覧にするだけで、良し悪しは判定しない。判断は人（書き手）が
 各行の「判断」の欄に書く。
 
-  作る:     python -I review_worklist.py <文書> [--source <一次資料> ...] --out <作業表.md>
+  作る:     python -I review_worklist.py <文書> [--source <一次資料> ...] [--genre blog] --out <作業表.md>
   確かめる: python -I review_worklist.py --check <作業表.md>
 
 --check は、判断の欄が空の行が残っていれば件数を出して終了コード 1 を返す。
@@ -33,6 +33,9 @@ CONDITION = re.compile(r'^.*?(?:ときは|ときに|ときには|場合は|場�
 PREFACE = re.compile(r'^(なお|ちなみに|また|さて|まず)、')
 
 HEADER = '| # | 行 | 対象 | 判断 |\n|---|---|---|---|\n'
+# ブログの 7 回目：効果や評価を強く言い切る語（比べたものが添えてあるかを判断する）
+STRONG = re.compile(r'絶大|劇的|爆速|爆上|最強|完全|圧倒的|革命|必ず|絶対|全員|すべての|誰でも|ほぼゼロ|一瞬|激減|激変|\d+\s*(?:%|％|倍)')
+LINK = re.compile(r'https?://[^\s)>\]]+')
 
 
 def cell(text):
@@ -166,6 +169,31 @@ def code_blocks(lines):
     return out
 
 
+def blog_rows(lines, rows):
+    out = []
+    title = next((HEADING.match(t).group(2) for _, k, t in rows if k == 'heading'), '')
+    out.append((1, f'題「{title}」：本文が支える約束か（「完全版」「マスター」「全員」など）'))
+    out.append((0, '冒頭の数文：なぜ書いたか・何が分かるか・時点と範囲。本題の前の寄り道が 2 文を超えないか'))
+    out.append((0, '版・時点・環境が、冒頭か手順の前に書かれているか'))
+    for ln, kind, text in rows:
+        if kind in ('prose', 'list', 'table', 'step'):
+            for st in sentences(BULLET.sub('', NUMBERED.sub('', text))):
+                if STRONG.search(INLINE_CODE.sub(' ', st)):
+                    out.append((ln, f'［強い評価］{st}：比べたもの（件数、時間、前と後、環境）があるか、「感じた」の形か'))
+    in_refs = False
+    for ln, kind, text in rows:
+        if kind == 'heading':
+            in_refs = bool(re.search(r'参考|出典|References|関連', text))
+            continue
+        if in_refs and kind != 'blank':
+            for url in LINK.findall(text):
+                out.append((ln, f'［参考資料］{url}：実際に開いた資料か。追跡用のパラメーターがないか'))
+    out.append((0, '意見と事実：意見に「個人的には」「〜と思います」が付き、1 文に断言と推量が重なっていないか'))
+    out.append((0, '宣伝・依頼：本文と区切られ、本題より短いか'))
+    out.append((0, '口調：話し言葉・「！」・太字・「〜しましょう」が続きすぎていないか'))
+    return out
+
+
 def section(title, note, items):
     s = f'## {title}\n\n{note}\n\n'
     if not items:
@@ -176,7 +204,7 @@ def section(title, note, items):
     return s + '\n'
 
 
-def build(doc, sources, related):
+def build(doc, sources, related, genre=None):
     lines = Path(doc).read_text(encoding='utf-8-sig').splitlines()
     rows = scan(lines)
     src = None
@@ -196,6 +224,8 @@ def build(doc, sources, related):
     out.append(section('5 回目　読者に合った語', '本文に出る略語と、その初出。読者が知っている語か、展開が要るかを判断する。読者の呼び方（あなた、〜する方）と教材の語り口もこの回で見る。', acronyms(rows)))
     rel = [(0, f'{p}：同じ事実の値（上限、コード、例の値、用語）が一致するか') for p in related] or [(0, '同じ事実を書いた節どうし（共通の仕様の節と各節）で、値と用語が一致するか')]
     out.append(section('6 回目　文書どうしの一致', '突き合わせる相手ごとに 1 行。食い違いがあれば判断の欄に書く。', rel))
+    if genre == 'blog':
+        out.append(section('7 回目　ブログの観点', '技術ブログの記事で見ること（references/blog.md の第 10 節）。強い評価の文と参考資料のリンクは 1 行ずつ挙げる。', blog_rows(lines, rows)))
     return '\n'.join(out)
 
 
@@ -249,6 +279,7 @@ def main():
     ap.add_argument('--source', action='append', default=[], help='一次資料（仕様書など）。複数可')
     ap.add_argument('--related', action='append', default=[], help='同じ事実を書いたほかの文書。複数可')
     ap.add_argument('--out', help='作業表の出力先')
+    ap.add_argument('--genre', choices=['blog'], help='blog：技術ブログの観点（7 回目）を足す')
     ap.add_argument('--check', metavar='作業表', help='判断の欄が埋まっているかを確かめる')
     a = ap.parse_args()
     if a.check:
@@ -261,7 +292,7 @@ def main():
         if not first.endswith('：' + a.doc):
             print(f'{out} は別の文書の作業表です（{first}）。文書ごとに別のファイル名にしてください。', file=sys.stderr)
             return 2
-    out.write_text(build(a.doc, a.source, a.related), encoding='utf-8')
+    out.write_text(build(a.doc, a.source, a.related, a.genre), encoding='utf-8')
     print(f'作業表を書きました: {a.out}')
     return 0
 
