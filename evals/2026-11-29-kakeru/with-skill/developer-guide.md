@@ -92,23 +92,19 @@ curl "$KAKERU_BASE/spaces?type=meeting_room&min_capacity=4" \
 
 `type` は `meeting_room`（会議室）、`booth`（ブース）、`hot_desk`（フリー席）のいずれかです。`status` を省略すると、`active` のスペースだけが返ります。
 
+一覧には、次の形のスペースが並びます。ほかに、続きがあるかを示す `has_more` と `next_cursor` が含まれます。
+
 ```json
 {
-  "data": [
-    {
-      "id": "spc_example01",
-      "name": "渋谷 3F 会議室 A",
-      "type": "meeting_room",
-      "capacity": 6,
-      "location": { "name": "渋谷オフィス", "address": "東京都渋谷区サンプル町 1-2-3" },
-      "amenities": ["monitor", "whiteboard", "wifi"],
-      "hourly_rate": 3000,
-      "status": "active",
-      "created_at": "2026-04-01T10:00:00+09:00"
-    }
-  ],
-  "has_more": false,
-  "next_cursor": null
+  "id": "spc_example01",
+  "name": "渋谷 3F 会議室 A",
+  "type": "meeting_room",
+  "capacity": 6,
+  "location": { "name": "渋谷オフィス", "address": "東京都渋谷区サンプル町 1-2-3" },
+  "amenities": ["monitor", "whiteboard", "wifi"],
+  "hourly_rate": 3000,
+  "status": "active",
+  "created_at": "2026-04-01T10:00:00+09:00"
 }
 ```
 
@@ -125,24 +121,25 @@ curl -G "$KAKERU_BASE/spaces/spc_example01/slots" \
   -H "Authorization: Bearer $KAKERU_API_KEY"
 ```
 
+枠は、次の形で返ります。例の 2 件は、連続する 30 分の枠です。
+
 ```json
 {
-  "data": [
-    {
-      "id": "slt_example01",
-      "space_id": "spc_example01",
-      "start_at": "2026-12-01T10:00:00+09:00",
-      "end_at": "2026-12-01T10:30:00+09:00",
-      "available": true
-    },
-    {
-      "id": "slt_example02",
-      "space_id": "spc_example01",
-      "start_at": "2026-12-01T10:30:00+09:00",
-      "end_at": "2026-12-01T11:00:00+09:00",
-      "available": true
-    }
-  ]
+  "id": "slt_example01",
+  "space_id": "spc_example01",
+  "start_at": "2026-12-01T10:00:00+09:00",
+  "end_at": "2026-12-01T10:30:00+09:00",
+  "available": true
+}
+```
+
+```json
+{
+  "id": "slt_example02",
+  "space_id": "spc_example01",
+  "start_at": "2026-12-01T10:30:00+09:00",
+  "end_at": "2026-12-01T11:00:00+09:00",
+  "available": true
 }
 ```
 
@@ -299,7 +296,7 @@ Authorization: Bearer kk_live_...
 
 作成が成功すると 201 が返り、予約の `status` は `confirmed` です。`amount` は表示と記録のための値で、決済は Kakeru では扱いません。決済の扱いは、オペレーターの契約によります。
 
-予約を作るリクエストには、`Idempotency-Key` ヘッダーを付けます。通信が途中で切れたときに、同じ内容を安全に送り直すためです。詳しくは [5.4 予約作成の再送](#54-予約作成の再送)で説明します。
+予約を作るリクエストには、`Idempotency-Key` ヘッダーを付けます。詳しくは [5.4 予約作成の再送](#54-予約作成の再送)で説明します。
 
 ### 4.4 予約を取得する、一覧する
 
@@ -437,7 +434,7 @@ async function kakeruFetch(url, options) {
 
 - 同じキーは 24 時間有効です。
 - 同じキーで中身の違うリクエストを送ると、422（`idempotency_key_reused`）になります。
-- 再送の判断は、キーと一緒に、リクエストの内容を保存しておくと確実です。キーは、リクエストごとに新しく作ります（たとえば UUID）。
+- キーは、予約ごとに新しい値を作ります（たとえば UUID）。再送では、最初のリクエストと同じキーと同じ内容を送ります。
 
 ### 5.5 エラーの扱いの例
 
@@ -499,7 +496,7 @@ Kakeru は、次の形の JSON を POST します。`data.object` には、予�
 }
 ```
 
-この例では、`data.object` を短く省略しています。実際には、予約のすべてのフィールドが入ります。
+`data.object` には、予約のすべてのフィールドが入ります（例は 2 つだけを示しています）。
 
 ### 6.4 署名を検証する
 
@@ -566,7 +563,7 @@ app.post("/webhooks/kakeru", express.raw({ type: "application/json" }), (req, re
 | 6 | 12 時間 |
 | 7 | 24 時間 |
 
-7 回の再送がすべて失敗すると、その Webhook は自動で無効になり、管理者にメールが届きます。無効になった Webhook を使うには、受信側の問題を直したうえで、再度登録します。
+7 回の再送がすべて失敗すると、その Webhook は自動で無効になり、管理者にメールが届きます。再送が続く前に、受信側の障害を直します。
 
 配信には、次の性質があります。
 
