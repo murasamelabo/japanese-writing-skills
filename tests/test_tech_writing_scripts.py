@@ -170,6 +170,25 @@ class TechWritingScripts(unittest.TestCase):
         self.assertIn("［強い評価］効果は絶大でした。", text)
         self.assertIn("［参考資料］https://example.com/a?utm_source=x", text)
 
+    def test_review_worklist_report_genre_adds_report_pass(self):
+        doc = self.dir / "investigation.md"
+        doc.write_text(
+            "# 調査\n\n## 1. 要約\n\n表示は 2.1 秒から 4.3 秒に延びました。改善の幅は推定で 1 秒です。\n\n"
+            "## 2. 原因\n\n遅さの原因は画像の大きさです。\n\n"
+            "## 3. 対策\n\n| 対策 | 担当 | 期限 |\n|---|---|---|\n| 手順を徹底する |  | 12-01 |\n\n"
+            "## 4. 判断していただきたいこと\n\n- A/B テストを止めてよいか\n", encoding="utf-8")
+        table = self.dir / "investigation.worklist.md"
+        self.py("review_worklist.py", str(doc), "--genre", "report", "--out", str(table))
+        text = table.read_text(encoding="utf-8")
+        self.assertIn("7 回目　調査・分析レポートの観点", text)
+        self.assertIn("［要約の数］表示は 2.1 秒から 4.3 秒に延びました。", text)
+        self.assertNotIn("［要約の数］改善の幅は推定", text)
+        self.assertIn("［原因の言い切り］遅さの原因は画像の大きさです。", text)
+        self.assertIn("［人に頼る対策］", text)
+        self.assertIn("［対策の表の空欄］", text)
+        self.assertIn("［判断事項］", text)
+        self.assertIn("原因に見えて違ったもの", text)
+
 
 if __name__ == "__main__":
     unittest.main()
