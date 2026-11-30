@@ -124,6 +124,9 @@ const RULES = {
   previewOpen: /^(?:ここでは|この節では|本節では|この章では|本章では|以下では)|(?:を|について)(?:説明|整理|紹介|解説)します。$|見ていきます|確かめておきます|押さえておくと/,
   // policy-only sentences (principle 5)
   declareOnly: /(?:を|は)(?:区別します|分けて考えます|分けて扱います)。|とみなしません。/,
+  // sentences that only say where something is explained ("詳しくは 3.2 節で説明します。", "後述します。");
+  // see references/principles/document-structure.md section 6. Links are reduced to their text before the test.
+  navOnly: /(?:節|章|部|付録)(?:で|に|において)(?:詳しく|あらためて|改めて|まとめて)?(?:扱います|説明します|解説します|取り上げます|述べます|触れます|整理します)。|後述します。|後で(?:説明|述べ|扱い|触れ)ます。/,
   // honorific / teaching tone in a technical text
   keigo: /いたします|させていただ|でございます/,
   lessonTone: /ましょう|てみてください|ですね。|ますね。/,
@@ -153,7 +156,7 @@ const files = [...new Set(targets.flatMap(collect))];
 if (!files.length) { console.log('No Markdown files found.'); process.exit(0); }
 
 const KEYS = ['requesterReply', 'thirdPartySource', 'editorialExcuse', 'labBehindScenes', 'metaFigure',
-  'figDisclaimer', 'previewOpen', 'runInLabel', 'declareOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
+  'figDisclaimer', 'previewOpen', 'runInLabel', 'declareOnly', 'navOnly', 'keigo', 'lessonTone', 'bracketExpansion', 'touUsage',
   'neg3x', 'mono4x', 'longSentence', 'memoEng', 'staleRef', 'unnatural', 'forbidden'];
 const grand = Object.fromEntries([...KEYS, 'unexpandedAcronyms', 'styleMixFiles', 'figTotal', 'figTop2'].map(k => [k, 0]));
 const report = [];
@@ -241,6 +244,7 @@ for (const file of files) {
     if (!REPORT && RULES.keigo.test(text)) hits.keigo.push(L);
     if (!BLOG && RULES.lessonTone.test(text)) hits.lessonTone.push(L);
     if (RULES.declareOnly.test(text)) hits.declareOnly.push(L);
+    if (RULES.navOnly.test(text)) hits.navOnly.push(L);
     for (const m of text.matchAll(/(.)等(?=[、。のをがはにでもと）\s]|$)/g)) {
       if (!TOU_OK.has(m[1])) { hits.touUsage.push(L); break; }
     }

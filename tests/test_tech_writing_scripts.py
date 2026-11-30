@@ -160,6 +160,15 @@ class TechWritingScripts(unittest.TestCase):
         self.assertEqual(tech["previewOpen"], 2)
         self.assertEqual(blog["previewOpen"], 1)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_checker_finds_navigation_only_sentences(self):
+        doc = self.dir / "nav.md"
+        doc.write_text("# 題\n\n## 1. 概要\n\n複製は名前付けコンテキストごとに行われます。詳しくは[3.2 節](#a)で説明します。\n\n"
+                       "- 衝突の解決は後述します。\n\n[2.1 節](#b)で説明したとおり、通知は既定で 15 秒後に送られます。\n",
+                       encoding="utf-8")
+        summary = json.loads(run("node", str(SCRIPTS / "check-tech-writing.mjs"), str(doc), "--json"))["summary"]
+        self.assertEqual(summary["navOnly"], 2)
+
     def test_review_worklist_blog_genre_adds_seventh_pass(self):
         doc = self.dir / "blog.md"
         doc.write_text("# これ1本で完全マスター\n\n効果は絶大でした。\n\n## 参考資料\n\n- https://example.com/a?utm_source=x\n", encoding="utf-8")
