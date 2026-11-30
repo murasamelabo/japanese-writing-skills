@@ -104,7 +104,7 @@ python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> [-
 
 | スクリプト | 何を見るか |
 |---|---|
-| `check-tech-writing.mjs` | 書き手の視点の混入、図のメタな説明、予告の書き出し、図の断り書き、否定の重なり、同じ文末の連続、メモ書きの表、略語の未展開、文体の混在、敬語と教材の口調、出してはいけない名前。`--strict` は候補があれば終了コード 1（CI 向け）。`--genre blog`（または設定の `"genre": "blog"`）で、教材の口調を候補から外し、題と最初の節の予告を見ない。`--genre report` で、上位者に宛てる報告書の謙譲語（いたします）を候補から外す |
+| `check-tech-writing.mjs` | 書き手の視点の混入、図のメタな説明、予告の書き出し、案内だけの文（「〜は X.Y 節で扱います」「後述します」）、図の断り書き、否定の重なり、同じ文末の連続、メモ書きの表、略語の未展開、文体の混在、敬語と教材の口調、出してはいけない名前。`--strict` は候補があれば終了コード 1（CI 向け）。`--genre blog`（または設定の `"genre": "blog"`）で、教材の口調を候補から外し、題と最初の節の予告を見ない。`--genre report` で、上位者に宛てる報告書の謙譲語（いたします）を候補から外す |
 | `doc_stats.py` | BOM と改行コード、節の数、図と画面の番号、参考資料の未使用と未定義、案内の行、長い文、日本語の原則の候補、出してはいけない名前 |
 | `doc_links.py` | アンカーの重複、リンク切れ、リンクの文言の節番号と見出しの食い違い、目次と見出し、ほかのファイルとのリンク |
 | `split_ranges.py` | レビューの範囲の分割 |
@@ -137,9 +137,9 @@ python -I <skill>/scripts/review_worklist.py <文書> --source <一次資料> [-
 | ファイル | 内容 |
 |---|---|
 | **どの技術文書にも当てはまる観点（principles/）** | |
-| [references/principles/author-voice-and-figures.md](references/principles/author-voice-and-figures.md) | 読者は第三者、いまの記事として書く、前付けと保守の記録、図の語り方、図の断り書き、図と本文の一致（分岐の向き、図の中の文字）、画面の切り取りと要点の表、表の使い方 |
+| [references/principles/author-voice-and-figures.md](references/principles/author-voice-and-figures.md) | 読者は第三者、いまの記事として書く、前付けと保守の記録、図の語り方、図の断り書き、図と本文の一致（分岐の向き、図の中の文字）、画面の切り取りと要点の表、画面を置く場所、表の使い方 |
 | [references/principles/plain-ja-and-terminology.md](references/principles/plain-ja-and-terminology.md) | 文体、読者への指示と呼び方、段落の頭の前置き、技術文書の日本語の 7 原則と例、略語の初出展開、用語と表記の統一、硬い語の言い換え、否定の連続、文末のくり返し、メモ書きの表 |
-| [references/principles/document-structure.md](references/principles/document-structure.md) | 章の型と部の役割、基本と詳細の切り分け、標準と実装の区別、概念図の置き方、見出しと節の大きさ、案内の行とリンク、まとめ、構成を変えるときの継ぎ目 |
+| [references/principles/document-structure.md](references/principles/document-structure.md) | 章の流れ（何か → なぜその形か → 仕組み → 内部 → 実践）、章の型と部の役割、図と表の使い分け、基本と詳細の切り分け、標準と実装の区別、概念図の置き方、見出しと節の大きさ、案内の行とリンク、まとめ、構成を変えるときの継ぎ目 |
 | [references/principles/accuracy-and-sources.md](references/principles/accuracy-and-sources.md) | 事実を述べる文ごとに確かめること、言い切りすぎ、一般の記述の当てはめ、版の違いとセキュリティ更新、出典の付け方、一次資料、根拠の台帳、仕様の欠けと要確認の置き場所 |
 | [references/principles/hands-on-and-verification.md](references/principles/hands-on-and-verification.md) | 実践の部の組み立て、ON/OFF の比較、試験用のオブジェクトと手順の前後関係、実行する場所と通信の経路、コードの正しさ、コードと画面の一致、例示名 |
 | [references/principles/revision-and-review.md](references/principles/revision-and-review.md) | 作業の順序、修正の種類ごとに壊れやすいもの、同じ形の検索、ファイルの形式の保ち方、対応の記録、レビューの進め方、抜き取り、終わりの目安 |
