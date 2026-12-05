@@ -12,6 +12,7 @@
   登録済みの語を変える: python -I terms.py update 作業窓 --prefer メンテナンス期間 --by 依頼者 --reason "…"（変えたい項目だけ）
   語を消す:            python -I terms.py remove 作業窓 --by 依頼者 --reason "…"
   一覧と履歴:          python -I terms.py list [--genre tech] [--decision replace] ／ list --history 作業窓
+  次に聞く語:          python -I terms.py pending 文書.md ...（要確認の語を出現の多い順に 1 語。--limit で増やす）
   prh の辞書に書き出す: python -I terms.py export-prh prh.yml
 
 ジャンルごとの参照元は、初めて使うときに利用者に確かめる（count は確かめていないジャンルでは止まる）。
@@ -420,6 +421,44 @@ def cmd_remove(st, a):
     return 0
 
 
+def cmd_pending(st, a):
+    """「要確認」の語を、文書での出現の多い順に、1 語ずつ聞ける形で出す。"""
+    asks = [t for t in load_terms(st).values() if t["判断"] == "ask"]
+    if a.genre:
+        asks = [t for t in asks if t["ジャンル"] in ("", a.genre)]
+    docs = [(f, body_lines(open(f, encoding="utf-8-sig").read())) for f in a.files]
+    found = []
+    for t in asks:
+        n, where, example = 0, [], ""
+        for f, lines in docs:
+            c = sum(l.count(t["語"]) for l in lines)
+            if c:
+                n += c
+                where.append(os.path.basename(f))
+                if not example:
+                    l = next(l for l in lines if t["語"] in l)
+                    i = l.find(t["語"])
+                    example = "…" + l[max(0, i - 30): i + len(t["語"]) + 30].strip() + "…"
+        if n or not docs:
+            found.append((n, t, where, example))
+    found.sort(key=lambda x: -x[0])
+    rest = len(found) - (a.limit or len(found))
+    for n, t, where, example in found[: a.limit or None]:
+        print(f"語：{t['語']}")
+        if docs:
+            shown = "、".join(where[:8]) + ("…" if len(where) > 8 else "")
+            print(f"出現：{n} 回、{len(where)} 文書（{shown}）")
+            print(f"例：{example}")
+        print(f"候補：{t['推奨'] or '（なし）'}")
+        print(f"根拠：{t['根拠'] or '（なし）'}")
+        print("")
+    if rest > 0:
+        print(f"（ほかに {rest} 語。続きは --limit を増やすか、答えを update で記録してから、もう一度実行する）")
+    if not found:
+        print("「要確認」の語はない。")
+    return 0
+
+
 def cmd_list(st, a):
     rows = list(load_terms(st).values())
     if a.genre:
@@ -481,6 +520,8 @@ def main(argv=None):
     p.add_argument("--by", help="変えた人"); p.add_argument("--reason", help="変えた理由")
     p = sub.add_parser("remove", help="登録済みの語を辞書から消す（履歴は残る）")
     p.add_argument("word"); p.add_argument("--by"); p.add_argument("--reason")
+    p = sub.add_parser("pending", help="「要確認」の語を、文書での出現の多い順に 1 語ずつ出す（利用者に聞くため）")
+    p.add_argument("files", nargs="*"); p.add_argument("--limit", type=int, default=1); p.add_argument("--genre")
     p = sub.add_parser("list", help="辞書の語を一覧にする。--history 語 で、その語の変更の履歴を出す")
     p.add_argument("--genre"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--history", metavar="語")
     p = sub.add_parser("export-prh", help="「置き換える」語を prh（textlint）の辞書に書き出す")
@@ -488,7 +529,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     st = Store(a.store)
     fn = {"check": cmd_check, "extract": cmd_extract, "count": cmd_count, "sources": cmd_sources,
-          "add": cmd_add, "update": cmd_update, "remove": cmd_remove, "list": cmd_list,
+          "add": cmd_add, "update": cmd_update, "pending": cmd_pending, "remove": cmd_remove, "list": cmd_list,
           "export-prh": cmd_export_prh}[a.cmd]
     try:
         return fn(st, a)

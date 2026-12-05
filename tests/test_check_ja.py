@@ -193,3 +193,16 @@ class TermsScriptTest(unittest.TestCase):
         self.assertIn("推奨：作業時間 → メンテナンス期間", history)
         self.assertIn("保守の枠", history)
         self.assertIn("語：作業窓 → 作業ウィンドウ", history)
+
+    def test_pending_lists_ask_terms_one_at_a_time_by_frequency(self):
+        self.run_terms("add", "作業窓", "--decision", "ask", "--prefer", "作業時間", "--evidence", "Qiita 9 対 3,479")
+        self.run_terms("add", "管理の足場", "--decision", "ask", "--prefer", "管理環境")
+        self.run_terms("add", "制御面", "--decision", "ask")      # 本文（コードの外）にない語は聞かない
+        out = self.run_terms("pending", str(self.doc)).stdout
+        self.assertTrue(out.startswith("語：作業窓") or out.startswith("語：管理の足場"))
+        self.assertIn("出現：2 回、1 文書", out)
+        self.assertIn("例：", out)
+        self.assertIn("ほかに 1 語", out)
+        self.assertNotIn("制御面", out)
+        self.run_terms("update", "作業窓", "--decision", "replace", "--by", "依頼者")
+        self.assertNotIn("ほかに", self.run_terms("pending", str(self.doc)).stdout)
