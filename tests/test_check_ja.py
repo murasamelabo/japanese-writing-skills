@@ -110,20 +110,70 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class CorpusHitsExtractTest(unittest.TestCase):
-    """corpus_hits.py の --extract（ネットワークを使わない部分）。"""
 
-    def test_extract_lists_recurring_compounds_outside_code(self):
-        import subprocess, sys, tempfile, pathlib
-        script = pathlib.Path(__file__).resolve().parents[1] / ".github/skills/japanese-context-writing/scripts/corpus_hits.py"
-        text = ("決めた作業窓に収める。作業窓を延ばさない。管理の足場を作る。管理の足場・最小の制限。\n"
-                "```\n作業窓 作業窓 作業窓\n```\n`制御面` `制御面`\n")
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "doc.md"
-            p.write_text(text, encoding="utf-8")
-            out = subprocess.run([sys.executable, "-I", str(script), "--extract", str(p)],
-                                 capture_output=True, text=True, encoding="utf-8").stdout
-        rows = dict((w, int(n)) for n, w in (line.split("\t") for line in out.splitlines()))
+class TermsScriptTest(unittest.TestCase):
+    """terms.py のうち、ネットワークを使わない部分。"""
+
+    SCRIPT = Path(__file__).resolve().parents[1] / ".github/skills/japanese-context-writing/scripts/terms.py"
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.store = self.dir / "store"
+        self.doc = self.dir / "doc.md"
+        self.doc.write_text("決めた作業窓に収める。作業窓を延ばさない。管理の足場を作る。管理の足場・最小の制限。\n"
+                            "```\n作業窓 作業窓 作業窓\n```\n`制御面` `制御面`\nアカウント アカウント\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_terms(self, *args):
+        return subprocess.run([sys.executable, "-I", str(self.SCRIPT), "--store", str(self.store), *args],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def test_extract_lists_kanji_compounds_outside_code(self):
+        rows = dict((w, int(n)) for n, w in (l.split("\t")[:2] for l in self.run_terms("extract", str(self.doc)).stdout.splitlines()))
         self.assertEqual(rows.get("作業窓"), 2)        # コードのブロックの中は数えない
         self.assertEqual(rows.get("管理の足場"), 2)    # 「・」で語をつながない
         self.assertNotIn("制御面", rows)              # インラインのコードは数えない
+        self.assertNotIn("アカウント", rows)          # 漢字を含まない語は候補にしない
+
+    def test_dictionary_check_and_extract_skip_decided_terms(self):
+        self.run_terms("add", "作業窓", "--decision", "replace", "--prefer", "作業時間", "--evidence", "Qiita 9 対 3,479")
+        self.run_terms("add", "管理の足場", "--decision", "keep")
+        r = self.run_terms("check", str(self.doc))
+        self.assertEqual(r.returncode, 1)              # 置き換える語があれば 1
+        self.assertIn("1\t作業窓\t置き換える\t作業時間", r.stdout)
+        self.assertNotIn("管理の足場", r.stdout)       # 残すと決めた語は挙げない
+        self.assertNotIn("作業窓", self.run_terms("extract", str(self.doc)).stdout)
+
+    def test_count_stops_until_the_genre_is_confirmed_then_uses_cache(self):
+        r = self.run_terms("count", "--genre", "tech", "作業窓")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("sources --confirm tech", r.stderr)
+        self.store.mkdir(exist_ok=True)
+        (self.store / "counts.tsv").write_text("語\t参照元\t件数\t日付\n作業窓\tqiita\t9\t2026-12-05\n", encoding="utf-8")
+        self.run_terms("sources", "--set", "tech=qiita")
+        r = self.run_terms("count", "--genre", "tech", "作業窓")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("作業窓\t9", r.stdout)          # キャッシュから返し、外部を引かない
+        self.assertIn("確かめ済み", self.run_terms("sources", "--genre", "tech").stdout)
+
+    def test_bccwj_needs_license_confirmation_and_is_gitignored(self):
+        r = self.run_terms("count", "--sources", "bccwj", "要望")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("CC BY-NC-ND", r.stderr)
+        self.run_terms("sources", "--genre", "general")
+        self.run_terms("add", "作業窓", "--decision", "replace", "--prefer", "作業時間")
+        self.assertIn("bccwj/", (self.store / ".gitignore").read_text(encoding="utf-8"))
+
+    def test_export_prh_writes_replacement_rules(self):
+        self.run_terms("add", "作業窓", "--decision", "replace", "--prefer", "作業時間", "--by", "依頼者")
+        self.run_terms("add", "追い出し", "--decision", "keep")
+        out = self.dir / "prh.yml"
+        self.run_terms("export-prh", str(out))
+        text = out.read_text(encoding="utf-8")
+        self.assertIn('expected: "作業時間"', text)
+        self.assertIn('pattern: "作業窓"', text)
+        self.assertNotIn("追い出し", text)

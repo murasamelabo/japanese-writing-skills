@@ -22,4 +22,4 @@
 - japanese-context-writing の `references/language/wording.md` に「定着しているか迷う語は、決めずに確かめる」を足した：迷う語の目印、根拠の順（公式の語 → 分野のコーパス → 一般のコーパス）、件数の読み方、確かめを求める条件と、確かめるときの形。
 - japanese-context-writing の SKILL.md の手順に、迷う語を候補と根拠つきで確かめる項目を足した。
 - tech-writing-ja の `plain-ja-and-terminology.md` 第 4 節と `self-review.md` の 5 回目に、同じ観点を足した。
-- `scripts/corpus_hits.py`：本文にくり返し出る複合語の一覧（`--extract`）と、ウィキペディア、Qiita、Microsoft Learn での件数。標準ライブラリだけで動く。
+- `scripts/terms.py`：決めた語の辞書（`check`、`add`、`export-prh`）、辞書にない迷う語の候補（`extract`）、ジャンルごとの参照元での件数（`count`。初めてのジャンルでは参照元を利用者に確かめる。件数はキャッシュする）。参照元は、ウィキペディア、Qiita、Microsoft Learn、BCCWJ の長単位語彙表（初回だけ取得し、手元で引く）。標準ライブラリだけで動く。

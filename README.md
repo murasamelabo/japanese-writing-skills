@@ -29,7 +29,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
       language/    語、類義語、文法、立場、敬語と対人配慮、受け手への伝わり方
       revision/    推敲の候補と採否、例
       research/    判断の根拠にした研究と、読み手の実験
-    scripts/check_ja.py、scripts/corpus_hits.py（定着しているか迷う語の一覧とコーパスでの件数）
+    scripts/check_ja.py、scripts/terms.py（定着しているか迷う語の辞書と、ジャンルごとの参照元での件数）
   tech-writing-ja/
     SKILL.md
     references/
