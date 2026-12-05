@@ -108,3 +108,22 @@ class CheckDraftTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CorpusHitsExtractTest(unittest.TestCase):
+    """corpus_hits.py の --extract（ネットワークを使わない部分）。"""
+
+    def test_extract_lists_recurring_compounds_outside_code(self):
+        import subprocess, sys, tempfile, pathlib
+        script = pathlib.Path(__file__).resolve().parents[1] / ".github/skills/japanese-context-writing/scripts/corpus_hits.py"
+        text = ("決めた作業窓に収める。作業窓を延ばさない。管理の足場を作る。管理の足場・最小の制限。\n"
+                "```\n作業窓 作業窓 作業窓\n```\n`制御面` `制御面`\n")
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "doc.md"
+            p.write_text(text, encoding="utf-8")
+            out = subprocess.run([sys.executable, "-I", str(script), "--extract", str(p)],
+                                 capture_output=True, text=True, encoding="utf-8").stdout
+        rows = dict((w, int(n)) for n, w in (line.split("\t") for line in out.splitlines()))
+        self.assertEqual(rows.get("作業窓"), 2)        # コードのブロックの中は数えない
+        self.assertEqual(rows.get("管理の足場"), 2)    # 「・」で語をつながない
+        self.assertNotIn("制御面", rows)              # インラインのコードは数えない
