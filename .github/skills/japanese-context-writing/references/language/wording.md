@@ -100,8 +100,16 @@
 2. `terms.py extract 文書`：辞書にない、くり返し出る複合語を拾う（既定 50 語）。手元に BCCWJ の索引があれば、一般の書き言葉でよく使われる語を除き、頻度を添える。この一覧から迷う語を選ぶ。
 3. `terms.py count --genre <ジャンル> 語 …`：迷う語と候補の件数を調べる（キャッシュを先に見る）。
 4. 根拠で決まらなければ、上の「確かめを求める」の形で利用者に確かめる。
-5. `terms.py add 語 --decision replace|keep|ask --prefer 推奨 --genre <ジャンル> --evidence 根拠 --by 決めた人`：決めた語を辞書に足す。依頼者が決めた語は `--by` に残す。
+5. `terms.py add 語 --decision replace|keep|ask --prefer 推奨 --genre <ジャンル> --evidence 根拠 --by 決めた人`：決めた語を辞書に足す。依頼者が決めた語は `--by` に残す。登録済みの語には使えない（黙って上書きしない）。
 6. 必要なら `terms.py export-prh prh.yml` で、置き換える語を prh（textlint）の辞書に書き出し、エディターや CI でも検査する。
+
+**登録済みの語を変える**：利用者が判断を変えたら、辞書も変える。
+
+- `terms.py list`：今の辞書を見る（`--genre`、`--decision` で絞る）。
+- `terms.py update 語 --decision … --prefer … --evidence … --by 変えた人 --reason 理由`：指定した項目だけを変える。語そのものは `--rename` で変える。「置き換える」には推奨の語が要る。
+- `terms.py remove 語 --by 変えた人 --reason 理由`：辞書から消す。
+- 追加、変更、削除は `.japanese-writing/terms-history.tsv` に、日時、前と後、変えた人、理由が残る。`terms.py list --history 語` で、その語の履歴を見る。
+- 判断を変えたら、`check` で文書を検査し直し、前の判断で直した箇所が残っていないかを見る。前の判断が依頼者の決めたものなら、変える前に依頼者に確かめる。
 
 ## 2. AIを感じさせやすい語・言い回しと、自然な選び方
 

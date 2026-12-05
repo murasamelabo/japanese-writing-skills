@@ -9,6 +9,9 @@
   件数を調べる:        python -I terms.py count --genre tech 語1 語2 ...
   参照元を見る・決める: python -I terms.py sources [--genre tech] [--confirm tech] [--set tech=qiita,mslearn] [--reset tech]
   決めた語を足す:      python -I terms.py add 作業窓 --decision replace --prefer 作業時間 --genre tech --evidence "Qiita 9 対 3,479" --by 依頼者
+  登録済みの語を変える: python -I terms.py update 作業窓 --prefer メンテナンス期間 --by 依頼者 --reason "…"（変えたい項目だけ）
+  語を消す:            python -I terms.py remove 作業窓 --by 依頼者 --reason "…"
+  一覧と履歴:          python -I terms.py list [--genre tech] [--decision replace] ／ list --history 作業窓
   prh の辞書に書き出す: python -I terms.py export-prh prh.yml
 
 ジャンルごとの参照元は、初めて使うときに利用者に確かめる（count は確かめていないジャンルでは止まる）。
@@ -334,13 +337,102 @@ def cmd_count(st, a):
 
 
 # ---- 辞書 -----------------------------------------------------------------
+HISTORY_HEADER = ["日時", "操作", "語", "変更", "変えた人", "理由"]
+FIELD_OPTS = {"decision": "判断", "prefer": "推奨", "genre": "ジャンル", "evidence": "根拠"}
+
+
+def show(t):
+    return f"{t['語']}（{DECISIONS.get(t['判断'], t['判断'])}{'：' + t['推奨'] if t['推奨'] else ''}）"
+
+
+def log_change(st, op, word, change, by, reason):
+    rows = st.read_tsv("terms-history.tsv", HISTORY_HEADER)
+    rows.append({"日時": datetime.datetime.now().isoformat(timespec="seconds"), "操作": op, "語": word,
+                 "変更": change, "変えた人": by or "", "理由": reason or ""})
+    st.write_tsv("terms-history.tsv", HISTORY_HEADER, rows)
+
+
+def load_terms(st):
+    return {t["語"]: t for t in st.read_tsv("terms.tsv", TERM_HEADER)}
+
+
+def save_terms(st, terms):
+    st.write_tsv("terms.tsv", TERM_HEADER, sorted(terms.values(), key=lambda t: t["語"]))
+
+
 def cmd_add(st, a):
-    rows = [t for t in st.read_tsv("terms.tsv", TERM_HEADER) if t["語"] != a.word]
-    rows.append({"語": a.word, "判断": a.decision, "推奨": a.prefer or "", "ジャンル": a.genre or "",
-                 "根拠": a.evidence or "", "決めた人": a.by or "", "日付": TODAY})
-    rows.sort(key=lambda t: t["語"])
-    st.write_tsv("terms.tsv", TERM_HEADER, rows)
-    print(f"辞書に書いた：{a.word}（{DECISIONS[a.decision]}{'：' + a.prefer if a.prefer else ''}）")
+    terms = load_terms(st)
+    if a.word in terms:
+        print(f"すでに登録済み：{show(terms[a.word])}。変えるなら update、消すなら remove を使う。", file=sys.stderr)
+        return 2
+    terms[a.word] = {"語": a.word, "判断": a.decision, "推奨": a.prefer or "", "ジャンル": a.genre or "",
+                     "根拠": a.evidence or "", "決めた人": a.by or "", "日付": TODAY}
+    save_terms(st, terms)
+    log_change(st, "add", a.word, show(terms[a.word]), a.by, a.evidence)
+    print(f"辞書に書いた：{show(terms[a.word])}")
+    return 0
+
+
+def cmd_update(st, a):
+    terms = load_terms(st)
+    t = terms.get(a.word)
+    if not t:
+        print(f"辞書にない語：{a.word}。新しく足すなら add を使う。", file=sys.stderr)
+        return 2
+    changes = []
+    for opt, col in FIELD_OPTS.items():
+        v = getattr(a, opt)
+        if v is not None and v != t[col]:
+            changes.append(f"{col}：{DECISIONS.get(t[col], t[col]) or '（なし）'} → {DECISIONS.get(v, v) or '（なし）'}")
+            t[col] = v
+    if a.rename and a.rename != a.word:
+        if a.rename in terms:
+            print(f"変えた先の語がすでに登録済み：{show(terms[a.rename])}", file=sys.stderr)
+            return 2
+        changes.append(f"語：{a.word} → {a.rename}")
+        del terms[a.word]
+        t["語"] = a.rename
+        terms[a.rename] = t
+    if not changes:
+        print(f"変える項目がない：{show(t)}")
+        return 0
+    if t["判断"] == "replace" and not t["推奨"]:
+        print("「置き換える」には推奨の語が要る（--prefer）。", file=sys.stderr)
+        return 2
+    if a.by is not None:
+        t["決めた人"] = a.by
+    t["日付"] = TODAY
+    save_terms(st, terms)
+    log_change(st, "update", a.word, "、".join(changes), a.by, a.reason)
+    print(f"変えた：{show(t)}（{'、'.join(changes)}）")
+    return 0
+
+
+def cmd_remove(st, a):
+    terms = load_terms(st)
+    t = terms.pop(a.word, None)
+    if not t:
+        print(f"辞書にない語：{a.word}", file=sys.stderr)
+        return 2
+    save_terms(st, terms)
+    log_change(st, "remove", a.word, show(t), a.by, a.reason)
+    print(f"消した：{show(t)}（履歴は terms-history.tsv に残る）")
+    return 0
+
+
+def cmd_list(st, a):
+    rows = list(load_terms(st).values())
+    if a.genre:
+        rows = [t for t in rows if t["ジャンル"] in ("", a.genre)]
+    if a.decision:
+        rows = [t for t in rows if t["判断"] == a.decision]
+    if a.history:
+        for h in st.read_tsv("terms-history.tsv", HISTORY_HEADER):
+            if h["語"] == a.history or h["変更"].find(f"→ {a.history}") >= 0:
+                print("\t".join(h[c] for c in HISTORY_HEADER))
+        return 0
+    for t in rows:
+        print("\t".join([t["語"], DECISIONS.get(t["判断"], t["判断"]), t["推奨"], t["ジャンル"], t["根拠"], t["決めた人"], t["日付"]]))
     return 0
 
 
@@ -380,15 +472,24 @@ def main(argv=None):
     p = sub.add_parser("sources", help="ジャンルごとの参照元を見る・確かめる・変える")
     p.add_argument("--genre"); p.add_argument("--confirm", action="append")
     p.add_argument("--set", action="append", metavar="GENRE=SRC,SRC"); p.add_argument("--reset", action="append")
-    p = sub.add_parser("add", help="決めた語を辞書に足す（同じ語は上書き）")
+    p = sub.add_parser("add", help="決めた語を辞書に足す（登録済みの語は update で変える）")
     p.add_argument("word"); p.add_argument("--decision", choices=list(DECISIONS), required=True)
     p.add_argument("--prefer"); p.add_argument("--genre"); p.add_argument("--evidence"); p.add_argument("--by")
+    p = sub.add_parser("update", help="登録済みの語の、指定した項目だけを変える（変更は履歴に残る）")
+    p.add_argument("word"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--prefer")
+    p.add_argument("--genre"); p.add_argument("--evidence"); p.add_argument("--rename", help="語そのものを変える")
+    p.add_argument("--by", help="変えた人"); p.add_argument("--reason", help="変えた理由")
+    p = sub.add_parser("remove", help="登録済みの語を辞書から消す（履歴は残る）")
+    p.add_argument("word"); p.add_argument("--by"); p.add_argument("--reason")
+    p = sub.add_parser("list", help="辞書の語を一覧にする。--history 語 で、その語の変更の履歴を出す")
+    p.add_argument("--genre"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--history", metavar="語")
     p = sub.add_parser("export-prh", help="「置き換える」語を prh（textlint）の辞書に書き出す")
     p.add_argument("out")
     a = ap.parse_args(argv)
     st = Store(a.store)
     fn = {"check": cmd_check, "extract": cmd_extract, "count": cmd_count, "sources": cmd_sources,
-          "add": cmd_add, "export-prh": cmd_export_prh}[a.cmd]
+          "add": cmd_add, "update": cmd_update, "remove": cmd_remove, "list": cmd_list,
+          "export-prh": cmd_export_prh}[a.cmd]
     try:
         return fn(st, a)
     except Stop as e:

@@ -177,3 +177,19 @@ class TermsScriptTest(unittest.TestCase):
         self.assertIn('expected: "作業時間"', text)
         self.assertIn('pattern: "作業窓"', text)
         self.assertNotIn("追い出し", text)
+
+    def test_registered_terms_can_be_changed_with_history(self):
+        self.run_terms("add", "作業窓", "--decision", "replace", "--prefer", "作業時間")
+        r = self.run_terms("add", "作業窓", "--decision", "keep")
+        self.assertEqual(r.returncode, 2)              # 登録済みの語は add で上書きしない
+        self.run_terms("update", "作業窓", "--prefer", "メンテナンス期間", "--by", "依頼者", "--reason", "保守の枠")
+        self.assertIn("作業窓\t置き換える\tメンテナンス期間", self.run_terms("list").stdout)
+        r = self.run_terms("update", "作業窓", "--prefer", "")
+        self.assertEqual(r.returncode, 2)              # 置き換えるのに推奨の語がない変更は受け付けない
+        self.run_terms("update", "作業窓", "--rename", "作業ウィンドウ")
+        self.run_terms("remove", "作業ウィンドウ", "--reason", "試し")
+        self.assertEqual(self.run_terms("list").stdout, "")
+        history = self.run_terms("list", "--history", "作業窓").stdout
+        self.assertIn("推奨：作業時間 → メンテナンス期間", history)
+        self.assertIn("保守の枠", history)
+        self.assertIn("語：作業窓 → 作業ウィンドウ", history)
