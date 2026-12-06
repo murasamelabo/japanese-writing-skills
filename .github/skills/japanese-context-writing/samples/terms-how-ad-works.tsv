@@ -1,0 +1,66 @@
+語	判断	推奨	ジャンル	根拠	決めた人	日付
+アカウント衛生	replace	アカウントの棚卸し	tech	account hygiene。Microsoft Learn：アカウント衛生 0、アカウントの整理 22。Qiita：アカウントの棚卸し 53。依頼者が選択	依頼者	2026-12-06
+サイト親和性	replace	サイト アフィニティ	tech	UGMC の msDS-Site-Affinity。Microsoft Learn：サイト親和性 0、サイト アフィニティ 1。依頼者が選択	依頼者	2026-12-05
+サービス主体	replace	意味ごと：サービスプリンシパル（Kerberos、第31・72章）／サービス アカウント（第35・37・47章）	tech	Microsoft Learn 44 対 9,418（サービス プリンシパル、多くは Entra ID）。本は SPN をサービスプリンシパル名と書く。依頼者が選択	依頼者	2026-12-06
+ドメインの主体	replace	ドメインのセキュリティプリンシパル	tech	Microsoft Learn ではどの形もほぼ 0。対のローカルの主体もローカルのセキュリティプリンシパルに。ほかの「主体」は変えない。依頼者が選択	依頼者	2026-12-06
+ポリシー用領域	replace	ポリシー キー	tech	Microsoft Learn 0 対 338（ポリシー キー）。依頼者が選択。表記ゆれのポリシーキーも空白ありにそろえた	依頼者	2026-12-05
+一次トークン	replace	プライマリ トークン	tech	Microsoft Learn 0 対 176（プライマリ トークン）。第34章とそろえる。依頼者が選択	依頼者	2026-12-05
+人間の特権	replace	人が使う特権（アカウント）	tech	人間の管理者と同じ	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+人間の管理者	replace	人が使う管理者（アカウント）	tech	Qiita 26 対 人が使う 3,235	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+作成枠	replace	MachineAccountQuota	tech	ms-DS-MachineAccountQuota。Microsoft Learn：作成枠 0、MachineAccountQuota 25。本にすでに 86 回。依頼者が選択	依頼者	2026-12-06
+作業窓	replace	作業時間	tech	Qiita 9 対 3,479、Microsoft Learn 0 対 1,024	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+公開実装	replace	公開リポジトリ	tech	Microsoft の ActiveDirectoryTierModel リポジトリを指す固有の語。依頼者が選択	依頼者	2026-12-05
+到達試験	replace	疎通確認	tech	Qiita 2 対 3,445	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+制御面	replace	コントロール プレーン	tech	Qiita 83 対 1,351、Microsoft Learn 49 対 2,701。用語集と 10 章（本全体の語。依頼者の判断待ち）	依頼者	2026-12-05
+削除標識	replace	tombstone	tech	Microsoft Learn 0 対 5（廃棄オブジェクト）。tombstone の訳として見慣れず、公式の資料の語と違う可能性がある。（全章の検査 2026-12-05）	依頼者	2026-12-05
+同名再作成	replace	同じ名前での再作成	tech	Microsoft Learn ではどの候補も 0。ファイルにもアカウントにも使える形。依頼者が選択	依頼者	2026-12-06
+基本 DN	replace	ベース DN	tech	Qiita 2 対 69、Microsoft Learn 18 対 94（ベース DN）	依頼者	2026-12-06
+基本鍵	replace	SessionBaseKey	tech	MS-NLMP の SessionBaseKey。Microsoft Learn：基本鍵 0、SessionBaseKey 11。依頼者が選択	依頼者	2026-12-06
+境界層	replace	境界の項目	tech	Microsoft Learn ではどの形も 0。「層」の比喩をやめ、対の構成層も構成の項目に。表の列名は分類に。依頼者が選択	依頼者	2026-12-06
+外向き	replace	送信	tech	Microsoft Learn：送信接続 2,245 対 外向きの接続 5、送信の規則 258 対 0、送信 NTLM 6 対 0。GPO 名「リモート サーバーに対する送信 NTLM トラフィック」。依頼者が選択	依頼者	2026-12-05
+外部の主体	replace	外部のセキュリティプリンシパル	tech	Microsoft Learn 0 対 2。ドメインの主体と同じ決定。依頼者が選択	依頼者	2026-12-06
+帯域外連絡	replace	帯域外の連絡	tech	「帯域外」は定着した語。「の」を補う	第66章の書き直し（依頼者が全体を了承）	2026-12-06
+広告ショートカット	replace	アドバタイズされたショートカット	tech	MSI の advertise。Microsoft Learn：広告ショートカット 0、アドバタイズされたショートカット 10、アドバタイズ 2,338。第49章の「広告」全体をアドバタイズに。依頼者が選択	依頼者	2026-12-06
+強制取得	replace	強制転送	tech	Microsoft KB 255504 の題。6 章 177 か所（本全体の語。依頼者の判断待ち）	依頼者	2026-12-05
+強制認証	keep		tech	認証の強制は「認証を必須にする」意味と取り違えられる。各章の初出と見出しで「強制認証（coerced authentication）」と併記する	依頼者	2026-12-05
+復号権	replace	復号権限	tech	読取権と対で決めた	依頼者	2026-12-05
+必須宛先	replace	必要な宛先	tech	ウィキペディア 0	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+時間割	replace	スケジュール	tech	時間割は学校の時間割の意味が強い。Microsoft Learn 15 対 22,795	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+時間窓	replace	時間枠	tech	Microsoft Learn 18 対 1,503（時間枠）。本にすでに 34 回。作業窓と同じ型。依頼者が選択	依頼者	2026-12-06
+暗号セット	keep	暗号スイート	tech	IPsec の crypto set。Microsoft Learn：暗号セット 6、暗号化セット 790。依頼者が残すと決めた	依頼者	2026-12-05
+暗号型	replace	暗号化の種類	tech	Microsoft Learn 1 対 984（暗号化の種類）。encryption type の直訳で、読み手が目にする語は「暗号化の種類」や「暗号化タイプ」。（全章の検査 2026-12-05）	依頼者	2026-12-05
+最小発火レベル	replace	最小の診断レベル	tech	NTDS 診断ログの min_diag_level。Microsoft Learn：最小発火レベル 0、診断レベル 71。付録 A・第71章のイベントの「発火」も「出力」に。第62章のアラートの発火は残す。依頼者が選択	依頼者	2026-12-06
+案内先	replace	リフェラル先	tech	LDAP のリフェラルが指す接続先。Microsoft Learn：案内先 8、リフェラル先 0。依頼者がリフェラルにそろえると決めた。第54章の Home URL の案内先は別の意味で対象外	依頼者	2026-12-06
+検索の起点	replace	検索のベース DN	tech	LDAP の用語に合わせる。ベース DN：Qiita 69、Microsoft Learn 94	依頼者	2026-12-06
+検索起点	replace	SearchBase	tech	LDAP の search base。Microsoft Learn：検索起点 0、検索ベース 87。コードの -SearchBase に合わせる。依頼者が選択	依頼者	2026-12-05
+機械パスワード	replace	コンピューター アカウントのパスワード	tech	Microsoft Learn 0 対 —（コンピューター アカウントのパスワード）。machine password の直訳で、AD の資料ではコンピューター（マシン）アカウントのパスワードと言う。（全章の検査 2026-12-05）	依頼者	2026-12-05
+正規エラー	replace	想定内のエラー	tech	判断	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+歴史的機構	replace	rendom による名前変更	tech	Microsoft Learn ではどの候補も 0。指すものを書く形。依頼者が選択	依頼者	2026-12-06
+残っている前提	replace	侵害を想定して（Assume Breach）	tech	Microsoft Learn 侵害を想定 174 対 侵害を前提 39	依頼者	2026-12-05
+注意シーケンス	replace	SAS	tech	Microsoft Learn: 注意シーケンス 2 件。Windows の資料は Secure Attention Sequence（SAS）	依頼者	2026-12-06
+特権必須	replace	特権が必要な	tech	名詞をつないだ造語。「特権が必要なサービス アカウント」と言い換える	第66章の書き直し（依頼者が全体を了承）	2026-12-06
+特権衛生	replace	特権の継続的な見直し	tech	判断	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+特権除外	replace	特権の削除	tech	Microsoft Learn 0	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+発火操作	replace	イベントを出した操作	tech	Microsoft Learn 0 対 13（イベントを発生させた操作）。fire の直訳で、日本語では見慣れない。（全章の検査 2026-12-05）	依頼者	2026-12-06
+監視資材	replace	監視の仕組み	tech	判断	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+相手関係	replace	複製パートナー	tech	Microsoft Learn：相手関係 0、レプリケーション パートナー 96、複製パートナー 4。本は replication を複製と訳し、第10・16章が複製パートナー。依頼者が選択	依頼者	2026-12-05
+秘密の更新	replace	資格情報の更新	tech	Microsoft Learn 10 対 458（資格情報の更新）。中身が決まる所は名前に（コンピューターのパスワード、gMSA の管理されたパスワード、NTLM シークレット）。依頼者が選択	依頼者	2026-12-06
+秘密複製	replace	資格情報の複製	tech	EXOP_REPL_SECRETS。秘密の更新→資格情報の更新とそろえる。依頼者が選択	依頼者	2026-12-06
+稼働先	replace	利用先	tech	Qiita 13 対 250、Microsoft Learn 0 対 13	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+筋書き	replace	シナリオ	tech	机上演習ではシナリオが一般的	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+管理の足場	replace	管理環境	tech	Qiita 3 対 560、Microsoft Learn 0 対 487	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+管理面	replace	意味ごと：管理プレーン（第66章）／管理手段（第54章）／管理操作・管理用の通信（第8・52章）／管理の領域（第42章）	tech	Microsoft Learn 36 対 337（管理プレーン）。章ごとに意味が違うので分けた。依頼者が選択	依頼者	2026-12-06
+複製要約	replace	複製の概要	tech	repadmin /replsummary の出力	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+訪問件数	replace	アクセスしたエントリ数	tech	LDAP 検索の Entries Visited（イベント 1644、Search Stats）。初めの候補の試行回数は誤り。Microsoft Learn：訪問件数 0、アクセスしたエントリ 2。依頼者が選択	依頼者	2026-12-05
+設定実体	replace	設定の実際の値	tech	Qiita 7、Microsoft Learn 0（設定実体）。設定値は Qiita 15,580、Microsoft Learn 3,123	依頼者	2026-12-06
+認証材料	replace	資格情報	tech	Microsoft Learn：認証材料 0、資格情報 36,182、認証情報 4,001。本のほかの章とそろえる。依頼者が選択	依頼者	2026-12-05
+読取権	replace	読み取り権限	tech	Microsoft Learn 0 対 492（読み取り権限）。本のほかの章とそろえる。対の復号権は復号権限に。依頼者が選択	依頼者	2026-12-05
+識別機関	replace	識別子機関	tech	SID の identifier authority。Microsoft Learn 1 対 12。依頼者が選択	依頼者	2026-12-06
+追い出し	keep		tech	Qiita 1 対 9、Microsoft Learn 0 対 3（排除）。差は判断できない	依頼者	2026-12-05
+退路	replace	切り戻し手段	tech	Qiita 75 対 873（切り戻し）。ロールバックは USN ロールバックとぶつかる	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+逆リンク	replace	バックリンク	tech	Microsoft Learn 2 対 40（バックリンク）。本にすでにバックリンク 30 回。依頼者が選択	依頼者	2026-12-06
+通底	replace	共通	tech	硬い書き言葉	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+陳情	replace	要望	tech	陳情は行政への陳情の意味が強い	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+静かな調査	replace	気付かれないように行う調査	tech	判断	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+静かに調べ	replace	気付かれないように調べ	tech	判断	第66章の書き直し（依頼者が全体を了承）	2026-12-05
+非ページ検索	replace	ページングなしの検索	tech	Microsoft Learn ではどの形も 0〜2。章の「ページング」とそろえる。対のページ検索はページングありの検索に。依頼者が選択	依頼者	2026-12-06

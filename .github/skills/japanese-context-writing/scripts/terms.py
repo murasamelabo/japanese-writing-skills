@@ -3,15 +3,25 @@
 
 決めた語は辞書に、調べた件数はキャッシュに貯める。モデルが読むのは、このスクリプトの出力だけにする。
 
-使い方（<store> の既定はカレントの .japanese-writing。--store か環境変数 JAPANESE_WRITING_STORE で変える）:
+置き場所は 2 層ある。
+  プロジェクト: カレントの .japanese-writing（--store か環境変数 JAPANESE_WRITING_STORE で変える）。
+                そのプロジェクトだけの語を置き、文書と一緒にリポジトリに入れる。
+  共通:         利用者が決めたフォルダー（--shared か環境変数 JAPANESE_WRITING_SHARED）。どの文書にも当てる語、
+                件数のキャッシュ、参照元の設定、BCCWJ を置く。指定しなければ使わず、すべてをプロジェクトに置く。
+  同じ語が両方にあれば、プロジェクトの判断を使う。
+
+使い方:
   辞書の語を探す:      python -I terms.py check 文書.md
   迷う語の候補を拾う:  python -I terms.py extract 文書.md [--min 2]
   件数を調べる:        python -I terms.py count --genre tech 語1 語2 ...
   参照元を見る・決める: python -I terms.py sources [--genre tech] [--confirm tech] [--set tech=qiita,mslearn] [--reset tech]
-  決めた語を足す:      python -I terms.py add 作業窓 --decision replace --prefer 作業時間 --genre tech --evidence "Qiita 9 対 3,479" --by 依頼者
+  決めた語を足す:      python -I terms.py add 作業窓 --decision replace --prefer 作業時間 --genre tech --evidence "Qiita 9 対 3,479" --by 依頼者 [--scope shared]
   登録済みの語を変える: python -I terms.py update 作業窓 --prefer メンテナンス期間 --by 依頼者 --reason "…"（変えたい項目だけ）
   語を消す:            python -I terms.py remove 作業窓 --by 依頼者 --reason "…"
-  一覧と履歴:          python -I terms.py list [--genre tech] [--decision replace] ／ list --history 作業窓
+  共通の辞書へ移す:    python -I terms.py promote 作業窓 ...
+  ほかの辞書を取り込む: python -I terms.py import 見本の terms.tsv [--scope shared]（登録済みの語は飛ばす。counts.tsv も取り込める）
+  一覧と履歴:          python -I terms.py list [--genre tech] [--decision replace] [--scope shared] ／ list --history 作業窓
+  次に聞く語:          python -I terms.py pending 文書.md ...（要確認の語を出現の多い順に 1 語。--limit で増やす）
   prh の辞書に書き出す: python -I terms.py export-prh prh.yml
 
 ジャンルごとの参照元は、初めて使うときに利用者に確かめる（count は確かめていないジャンルでは止まる）。
@@ -74,8 +84,9 @@ class Stop(Exception):
 
 # ---- store --------------------------------------------------------------
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, label="プロジェクト"):
         self.path = path
+        self.label = label
 
     def file(self, name):
         return os.path.join(self.path, name)
@@ -118,6 +129,68 @@ class Store:
 
 TERM_HEADER = ["語", "判断", "推奨", "ジャンル", "根拠", "決めた人", "日付"]
 COUNT_HEADER = ["語", "参照元", "件数", "日付"]
+BCCWJ_DB = os.path.join("bccwj", "luw2_v1_1.sqlite")
+
+
+class Layers:
+    """プロジェクトの store と、利用者ごとの共通の store を重ねて扱う。同じ語はプロジェクトが優先。"""
+
+    def __init__(self, project, shared=None):
+        self.project = project
+        self.shared = shared
+        self.home = shared or project  # 件数のキャッシュ、BCCWJ、参照元の設定の書き先
+
+    def layers(self):
+        return [s for s in (self.shared, self.project) if s]  # 後ろほど優先
+
+    def layer(self, scope):
+        if scope == "shared":
+            if not self.shared:
+                raise SystemExit("共通の辞書の場所が決まっていない。--shared か環境変数 JAPANESE_WRITING_SHARED で指定する。")
+            return self.shared
+        return self.project
+
+    def other(self, s):
+        return self.shared if s is self.project else self.project
+
+    def where(self, s):
+        """共通の辞書を使っているときだけ、どちらの層かを添える。"""
+        return f"（{s.label}）" if self.shared else ""
+
+    def terms(self):
+        merged = {}
+        for s in self.layers():
+            for t in s.read_tsv("terms.tsv", TERM_HEADER):
+                t["出所"] = s.label
+                merged[t["語"]] = t
+        return merged
+
+    def config(self):
+        cfg = {"genres": {}}
+        for s in self.layers():
+            c = s.config()
+            cfg["genres"].update(c.get("genres", {}))
+            if c.get("bccwj_license_acknowledged"):
+                cfg["bccwj_license_acknowledged"] = c["bccwj_license_acknowledged"]
+        return cfg
+
+    def counts(self):
+        cached = {}
+        for s in self.layers():
+            for c in s.read_tsv("counts.tsv", COUNT_HEADER):
+                k = (c["語"], c["参照元"])
+                if k not in cached or c["日付"] >= cached[k]["日付"]:
+                    cached[k] = c
+        return cached
+
+    def save_counts(self, cached):
+        self.home.write_tsv("counts.tsv", COUNT_HEADER, cached.values())
+
+    def bccwj_store(self):
+        for s in (self.shared, self.project):
+            if s and os.path.exists(s.file(BCCWJ_DB)):
+                return s
+        return self.home
 
 
 # ---- 本文の走査 -----------------------------------------------------------
@@ -128,7 +201,7 @@ def body_lines(text):
 
 
 def cmd_check(st, a):
-    terms = [t for t in st.read_tsv("terms.tsv", TERM_HEADER) if t["判断"] in ("replace", "ask")]
+    terms = [t for t in st.terms().values() if t["判断"] in ("replace", "ask")]
     if a.genre:
         terms = [t for t in terms if t["ジャンル"] in ("", a.genre)]
     text = open(a.file, encoding="utf-8-sig").read()
@@ -142,11 +215,11 @@ def cmd_check(st, a):
 
 
 def cmd_extract(st, a):
-    known = {t["語"] for t in st.read_tsv("terms.tsv", TERM_HEADER)}
+    known = set(st.terms())
     body = "\n".join(body_lines(open(a.file, encoding="utf-8-sig").read()))
     counts = collections.Counter(m.group(0) for rx in (COMPOUND, NO_PHRASE) for m in rx.finditer(body))
     # 手元に BCCWJ の索引があれば、一般の書き言葉でよく使われる語を候補から外す
-    db = st.file(os.path.join("bccwj", "luw2_v1_1.sqlite"))
+    db = st.bccwj_store().file(BCCWJ_DB)
     con = sqlite3.connect(db) if a.common and os.path.exists(db) and st.config().get("bccwj_license_acknowledged") else None
     shown = 0
     for w, n in counts.most_common():
@@ -183,7 +256,9 @@ def describe_sources(srcs):
 
 
 def cmd_sources(st, a):
-    cfg = st.config()
+    target = st.layer(a.scope) if a.scope else st.home  # 参照元は利用者の好みなので、既定は共通に書く
+    cfg = target.config()
+    cfg.setdefault("genres", {})
     changed = False
     for spec in a.set or []:
         g, _, srcs = spec.partition("=")
@@ -195,7 +270,7 @@ def cmd_sources(st, a):
             cfg["bccwj_license_acknowledged"] = TODAY
         changed = True
     for g in a.confirm or []:
-        srcs, _ = genre_state(cfg, g)
+        srcs, _ = genre_state(st.config(), g)
         cfg.setdefault("genres", {})[g] = {"sources": srcs, "confirmed": TODAY, "by": "既定を利用者が確かめた"}
         if any(s.startswith("bccwj") for s in srcs):
             cfg["bccwj_license_acknowledged"] = TODAY
@@ -204,10 +279,13 @@ def cmd_sources(st, a):
         cfg.get("genres", {}).pop(g, None)
         changed = True
     if changed:
-        st.save_config(cfg)
+        target.save_config(cfg)
+    merged = st.config()
     for g in ([a.genre] if a.genre else GENRES):
-        srcs, conf = genre_state(cfg, g)
+        srcs, conf = genre_state(merged, g)
         state = f"確かめ済み（{conf}）" if conf else "未確認（既定）"
+        if conf and st.shared:
+            state += "、" + ("プロジェクト" if g in st.project.config().get("genres", {}) else "共通") + "の設定"
         print(f"{g}：{GENRES[g][0]}　{state}\n{describe_sources(srcs)}")
     return 0
 
@@ -242,9 +320,10 @@ def q_mslearn(w, st):
     return json.loads(_get("https://learn.microsoft.com/api/search?" + q)[1]).get("count")
 
 
-def bccwj_db(st):
+def bccwj_db(layers):
+    st = layers.bccwj_store()
     d = st.file("bccwj")
-    db = os.path.join(d, "luw2_v1_1.sqlite")
+    db = st.file(BCCWJ_DB)
     if os.path.exists(db):
         return sqlite3.connect(db)
     st.ensure()
@@ -303,8 +382,7 @@ def cmd_count(st, a):
     if any(s.startswith("bccwj") for s in srcs) and not cfg.get("bccwj_license_acknowledged"):
         raise Stop("BCCWJ を使う前に、利用条件を利用者に確かめる。\n" + BCCWJ_LICENSE
                    + "\n確かめたら、BCCWJ を含むジャンルを `sources --confirm` か `sources --set` で記録する。")
-    cache = st.read_tsv("counts.tsv", COUNT_HEADER)
-    cached = {(c["語"], c["参照元"]): c for c in cache}
+    cached = st.counts()
     print("語\t" + "\t".join(srcs))
     for w in a.words:
         cells = []
@@ -331,8 +409,9 @@ def cmd_count(st, a):
                 if base != "bccwj":
                     time.sleep(a.wait)
         print(w + "\t" + "\t".join(cells), flush=True)
-    st.write_tsv("counts.tsv", COUNT_HEADER, cached.values())
-    print("件数は、語を含む記事・資料の数の目安。別の意味の用例や機械翻訳も含む。キャッシュは counts.tsv（--refresh で取り直す）。", file=sys.stderr)
+    st.save_counts(cached)
+    print("件数は、語を含む記事・資料の数の目安。別の意味の用例や機械翻訳も含む。"
+          f"キャッシュは {st.home.file('counts.tsv')}（--refresh で取り直す）。", file=sys.stderr)
     return 0
 
 
@@ -345,40 +424,73 @@ def show(t):
     return f"{t['語']}（{DECISIONS.get(t['判断'], t['判断'])}{'：' + t['推奨'] if t['推奨'] else ''}）"
 
 
-def log_change(st, op, word, change, by, reason):
-    rows = st.read_tsv("terms-history.tsv", HISTORY_HEADER)
-    rows.append({"日時": datetime.datetime.now().isoformat(timespec="seconds"), "操作": op, "語": word,
-                 "変更": change, "変えた人": by or "", "理由": reason or ""})
-    st.write_tsv("terms-history.tsv", HISTORY_HEADER, rows)
+def log_changes(s, entries):
+    """entries は (操作, 語, 変更, 変えた人, 理由) の並び。"""
+    rows = s.read_tsv("terms-history.tsv", HISTORY_HEADER)
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    for op, word, change, by, reason in entries:
+        rows.append({"日時": now, "操作": op, "語": word, "変更": change, "変えた人": by or "", "理由": reason or ""})
+    s.write_tsv("terms-history.tsv", HISTORY_HEADER, rows)
 
 
-def load_terms(st):
-    return {t["語"]: t for t in st.read_tsv("terms.tsv", TERM_HEADER)}
+def log_change(s, op, word, change, by, reason):
+    log_changes(s, [(op, word, change, by, reason)])
 
 
-def save_terms(st, terms):
-    st.write_tsv("terms.tsv", TERM_HEADER, sorted(terms.values(), key=lambda t: t["語"]))
+def load_terms(s):
+    return {t["語"]: t for t in s.read_tsv("terms.tsv", TERM_HEADER)}
+
+
+def save_terms(s, terms):
+    s.write_tsv("terms.tsv", TERM_HEADER, sorted(terms.values(), key=lambda t: t["語"]))
+
+
+def find_layer(st, word, scope):
+    """語のある層。--scope がなければ、プロジェクト、共通の順に探す。どちらにもなければプロジェクト。"""
+    if scope:
+        return st.layer(scope)
+    for s in (st.project, st.shared):
+        if s and word in load_terms(s):
+            return s
+    return st.project
+
+
+def not_in_layer(st, s, word):
+    """指定した層にない語について、もう一方の層にあれば、その扱い方を添えて止める。"""
+    o = st.other(s)
+    if o and word in load_terms(o):
+        hint = ("このプロジェクトだけ変えるなら `add --scope project` で上書きする。共通を変えるなら `--scope shared` を付ける。"
+                if o is st.shared else "プロジェクトの語を変えるなら `--scope project` を付ける。")
+        print(f"{s.label}の辞書にない語：{word}（{o.label}の辞書にある：{show(load_terms(o)[word])}）。{hint}", file=sys.stderr)
+    else:
+        print(f"辞書にない語：{word}。新しく足すなら add を使う。", file=sys.stderr)
+    return 2
 
 
 def cmd_add(st, a):
-    terms = load_terms(st)
+    s = st.layer(a.scope or "project")
+    terms = load_terms(s)
     if a.word in terms:
-        print(f"すでに登録済み：{show(terms[a.word])}。変えるなら update、消すなら remove を使う。", file=sys.stderr)
+        print(f"すでに登録済み{st.where(s)}：{show(terms[a.word])}。変えるなら update、消すなら remove を使う。", file=sys.stderr)
         return 2
     terms[a.word] = {"語": a.word, "判断": a.decision, "推奨": a.prefer or "", "ジャンル": a.genre or "",
                      "根拠": a.evidence or "", "決めた人": a.by or "", "日付": TODAY}
-    save_terms(st, terms)
-    log_change(st, "add", a.word, show(terms[a.word]), a.by, a.evidence)
-    print(f"辞書に書いた：{show(terms[a.word])}")
+    save_terms(s, terms)
+    log_change(s, "add", a.word, show(terms[a.word]), a.by, a.evidence)
+    print(f"辞書に書いた{st.where(s)}：{show(terms[a.word])}")
+    o = st.other(s)
+    if o and a.word in load_terms(o):
+        first = "こちら" if s is st.project else "そちら"
+        print(f"{o.label}の辞書にもある：{show(load_terms(o)[a.word])}。このプロジェクトでは{first}の判断を使う。", file=sys.stderr)
     return 0
 
 
 def cmd_update(st, a):
-    terms = load_terms(st)
+    s = find_layer(st, a.word, a.scope)
+    terms = load_terms(s)
     t = terms.get(a.word)
     if not t:
-        print(f"辞書にない語：{a.word}。新しく足すなら add を使う。", file=sys.stderr)
-        return 2
+        return not_in_layer(st, s, a.word)
     changes = []
     for opt, col in FIELD_OPTS.items():
         v = getattr(a, opt)
@@ -387,7 +499,7 @@ def cmd_update(st, a):
             t[col] = v
     if a.rename and a.rename != a.word:
         if a.rename in terms:
-            print(f"変えた先の語がすでに登録済み：{show(terms[a.rename])}", file=sys.stderr)
+            print(f"変えた先の語がすでに登録済み{st.where(s)}：{show(terms[a.rename])}", file=sys.stderr)
             return 2
         changes.append(f"語：{a.word} → {a.rename}")
         del terms[a.word]
@@ -402,42 +514,152 @@ def cmd_update(st, a):
     if a.by is not None:
         t["決めた人"] = a.by
     t["日付"] = TODAY
-    save_terms(st, terms)
-    log_change(st, "update", a.word, "、".join(changes), a.by, a.reason)
-    print(f"変えた：{show(t)}（{'、'.join(changes)}）")
+    save_terms(s, terms)
+    log_change(s, "update", a.word, "、".join(changes), a.by, a.reason)
+    print(f"変えた{st.where(s)}：{show(t)}（{'、'.join(changes)}）")
     return 0
 
 
 def cmd_remove(st, a):
-    terms = load_terms(st)
+    s = find_layer(st, a.word, a.scope)
+    terms = load_terms(s)
     t = terms.pop(a.word, None)
     if not t:
-        print(f"辞書にない語：{a.word}", file=sys.stderr)
-        return 2
-    save_terms(st, terms)
-    log_change(st, "remove", a.word, show(t), a.by, a.reason)
-    print(f"消した：{show(t)}（履歴は terms-history.tsv に残る）")
+        return not_in_layer(st, s, a.word)
+    save_terms(s, terms)
+    log_change(s, "remove", a.word, show(t), a.by, a.reason)
+    print(f"消した{st.where(s)}：{show(t)}（履歴は terms-history.tsv に残る）")
+    o = st.other(s)
+    if o and a.word in load_terms(o):
+        print(f"{o.label}の辞書には残っている：{show(load_terms(o)[a.word])}", file=sys.stderr)
+    return 0
+
+
+def cmd_promote(st, a):
+    """プロジェクトの語を、共通の辞書へ移す（どの文書にも当てると利用者が決めたとき）。"""
+    shared = st.layer("shared")
+    proj, common = load_terms(st.project), load_terms(shared)
+    moved, rc = [], 0
+    for w in a.words:
+        if w not in proj:
+            print(f"プロジェクトの辞書にない語：{w}", file=sys.stderr)
+            rc = 2
+        elif w in common:
+            print(f"共通の辞書にもある：{show(common[w])}。共通を変えるなら `update {w} --scope shared` を使う。", file=sys.stderr)
+            rc = 2
+        else:
+            common[w] = proj.pop(w)
+            moved.append(w)
+    if moved:
+        save_terms(shared, common)
+        save_terms(st.project, proj)
+        log_changes(shared, [("promote", w, show(common[w]) + "（プロジェクトから）", a.by, a.reason) for w in moved])
+        log_changes(st.project, [("promote", w, show(common[w]) + "（共通へ）", a.by, a.reason) for w in moved])
+        print("共通の辞書へ移した：" + "、".join(show(common[w]) for w in moved))
+    return rc
+
+
+def cmd_import(st, a):
+    """ほかの辞書（見本、別のプロジェクト）や件数のキャッシュを取り込む。登録済みの語は変えない。"""
+    with open(a.file, encoding="utf-8-sig") as f:
+        lines = [l for l in f.read().splitlines() if l.strip()]
+    head = lines[0].split("\t") if lines else []
+    rows = [dict(zip(head, l.split("\t"))) for l in lines[1:]]
+    name = os.path.basename(a.file)
+    if head == COUNT_HEADER:
+        cached, n = st.counts(), 0
+        for c in rows:
+            k = (c["語"], c["参照元"])
+            if k not in cached or c["日付"] > cached[k]["日付"]:
+                cached[k] = c
+                n += 1
+        st.save_counts(cached)
+        print(f"件数を {n} 件取り込んだ：{st.home.file('counts.tsv')}（同じ語と参照元は、日付の新しいほうを残す）")
+        return 0
+    if head != TERM_HEADER:
+        raise SystemExit("辞書（terms.tsv）か件数（counts.tsv）の形のファイルを渡す（1 行目が見出し）。")
+    s = st.layer(a.scope or "project")
+    terms = load_terms(s)
+    added, skipped = [], []
+    for t in rows:
+        t = {h: t.get(h, "") for h in TERM_HEADER}
+        if t["判断"] not in DECISIONS or (t["判断"] == "replace" and not t["推奨"]):
+            skipped.append(t["語"] + "（判断が読めない）")
+        elif t["語"] in terms:
+            skipped.append(t["語"])
+        else:
+            terms[t["語"]] = t
+            added.append(t["語"])
+    if added:
+        save_terms(s, terms)
+        log_changes(s, [("import", w, show(terms[w]), a.by, f"{name} から取り込み") for w in added])
+    print(f"取り込んだ{st.where(s)}：{len(added)} 語（{name} から）")
+    if skipped:
+        print(f"飛ばした：{len(skipped)} 語（{'、'.join(skipped[:10])}{'…' if len(skipped) > 10 else ''}）。"
+              "登録済みの語は変えていない。変えるなら update を使う。")
+    return 0
+
+
+def cmd_pending(st, a):
+    """「要確認」の語を、文書での出現の多い順に、1 語ずつ聞ける形で出す。"""
+    asks = [t for t in st.terms().values() if t["判断"] == "ask"]
+    if a.genre:
+        asks = [t for t in asks if t["ジャンル"] in ("", a.genre)]
+    docs = [(f, body_lines(open(f, encoding="utf-8-sig").read())) for f in a.files]
+    found = []
+    for t in asks:
+        n, where, example = 0, [], ""
+        for f, lines in docs:
+            c = sum(l.count(t["語"]) for l in lines)
+            if c:
+                n += c
+                where.append(os.path.basename(f))
+                if not example:
+                    l = next(l for l in lines if t["語"] in l)
+                    i = l.find(t["語"])
+                    example = "…" + l[max(0, i - 30): i + len(t["語"]) + 30].strip() + "…"
+        if n or not docs:
+            found.append((n, t, where, example))
+    found.sort(key=lambda x: -x[0])
+    rest = len(found) - (a.limit or len(found))
+    for n, t, where, example in found[: a.limit or None]:
+        print(f"語：{t['語']}")
+        if docs:
+            shown = "、".join(where[:8]) + ("…" if len(where) > 8 else "")
+            print(f"出現：{n} 回、{len(where)} 文書（{shown}）")
+            print(f"例：{example}")
+        print(f"候補：{t['推奨'] or '（なし）'}")
+        print(f"根拠：{t['根拠'] or '（なし）'}")
+        if st.shared:
+            print(f"辞書：{t['出所']}")
+        print("")
+    if rest > 0:
+        print(f"（ほかに {rest} 語。続きは --limit を増やすか、答えを update で記録してから、もう一度実行する）")
+    if not found:
+        print("「要確認」の語はない。")
     return 0
 
 
 def cmd_list(st, a):
-    rows = list(load_terms(st).values())
+    if a.history:
+        for s in st.layers():
+            for h in s.read_tsv("terms-history.tsv", HISTORY_HEADER):
+                if h["語"] == a.history or h["変更"].find(f"→ {a.history}") >= 0:
+                    print("\t".join([h[c] for c in HISTORY_HEADER] + ([s.label] if st.shared else [])))
+        return 0
+    rows = list(st.terms().values()) if not a.scope else [dict(t, 出所=st.layer(a.scope).label) for t in load_terms(st.layer(a.scope)).values()]
     if a.genre:
         rows = [t for t in rows if t["ジャンル"] in ("", a.genre)]
     if a.decision:
         rows = [t for t in rows if t["判断"] == a.decision]
-    if a.history:
-        for h in st.read_tsv("terms-history.tsv", HISTORY_HEADER):
-            if h["語"] == a.history or h["変更"].find(f"→ {a.history}") >= 0:
-                print("\t".join(h[c] for c in HISTORY_HEADER))
-        return 0
-    for t in rows:
-        print("\t".join([t["語"], DECISIONS.get(t["判断"], t["判断"]), t["推奨"], t["ジャンル"], t["根拠"], t["決めた人"], t["日付"]]))
+    for t in sorted(rows, key=lambda t: t["語"]):
+        cols = [t["語"], DECISIONS.get(t["判断"], t["判断"]), t["推奨"], t["ジャンル"], t["根拠"], t["決めた人"], t["日付"]]
+        print("\t".join(cols + ([t["出所"]] if st.shared else [])))
     return 0
 
 
 def cmd_export_prh(st, a):
-    rows = [t for t in st.read_tsv("terms.tsv", TERM_HEADER) if t["判断"] == "replace" and t["推奨"]]
+    rows = [t for t in sorted(st.terms().values(), key=lambda t: t["語"]) if t["判断"] == "replace" and t["推奨"]]
     def q(s):
         return json.dumps(s, ensure_ascii=False)
     out = ["version: 1", "rules:"]
@@ -458,7 +680,11 @@ def main(argv=None):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # head などにつないでも止まらない
     ap = argparse.ArgumentParser(description="定着しているか迷う語を、辞書とコーパスで扱う")
     ap.add_argument("--store", default=os.environ.get("JAPANESE_WRITING_STORE", ".japanese-writing"),
-                    help="辞書、件数のキャッシュ、参照元の設定を置くフォルダー（既定 .japanese-writing）")
+                    help="プロジェクトの辞書を置くフォルダー（既定 .japanese-writing）")
+    ap.add_argument("--shared", default=os.environ.get("JAPANESE_WRITING_SHARED") or None,
+                    help="共通の辞書、件数のキャッシュ、参照元の設定、BCCWJ を置くフォルダー（環境変数 JAPANESE_WRITING_SHARED）。"
+                         "指定しなければ、すべてをプロジェクトに置く")
+    scope = dict(choices=["project", "shared"], help="project（プロジェクトの辞書）か shared（共通の辞書）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check", help="辞書で「置き換える」「要確認」とした語を本文から探す")
     p.add_argument("file"); p.add_argument("--genre")
@@ -472,24 +698,39 @@ def main(argv=None):
     p = sub.add_parser("sources", help="ジャンルごとの参照元を見る・確かめる・変える")
     p.add_argument("--genre"); p.add_argument("--confirm", action="append")
     p.add_argument("--set", action="append", metavar="GENRE=SRC,SRC"); p.add_argument("--reset", action="append")
+    p.add_argument("--scope", **dict(scope, help="記録する層（既定は、共通の辞書があれば共通）"))
     p = sub.add_parser("add", help="決めた語を辞書に足す（登録済みの語は update で変える）")
     p.add_argument("word"); p.add_argument("--decision", choices=list(DECISIONS), required=True)
     p.add_argument("--prefer"); p.add_argument("--genre"); p.add_argument("--evidence"); p.add_argument("--by")
+    p.add_argument("--scope", **dict(scope, help="足す層（既定 project）"))
     p = sub.add_parser("update", help="登録済みの語の、指定した項目だけを変える（変更は履歴に残る）")
     p.add_argument("word"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--prefer")
     p.add_argument("--genre"); p.add_argument("--evidence"); p.add_argument("--rename", help="語そのものを変える")
     p.add_argument("--by", help="変えた人"); p.add_argument("--reason", help="変えた理由")
+    p.add_argument("--scope", **dict(scope, help="変える層（既定は、語のある層。両方にあればプロジェクト）"))
     p = sub.add_parser("remove", help="登録済みの語を辞書から消す（履歴は残る）")
     p.add_argument("word"); p.add_argument("--by"); p.add_argument("--reason")
+    p.add_argument("--scope", **dict(scope, help="消す層（既定は、語のある層。両方にあればプロジェクト）"))
+    p = sub.add_parser("promote", help="プロジェクトの語を共通の辞書へ移す（どの文書にも当てるとき）")
+    p.add_argument("words", nargs="+"); p.add_argument("--by"); p.add_argument("--reason")
+    p = sub.add_parser("import", help="ほかの辞書（見本など）や件数のキャッシュを取り込む。登録済みの語は変えない")
+    p.add_argument("file"); p.add_argument("--by")
+    p.add_argument("--scope", **dict(scope, help="語を取り込む層（既定 project。件数は共通があれば共通）"))
+    p = sub.add_parser("pending", help="「要確認」の語を、文書での出現の多い順に 1 語ずつ出す（利用者に聞くため）")
+    p.add_argument("files", nargs="*"); p.add_argument("--limit", type=int, default=1); p.add_argument("--genre")
     p = sub.add_parser("list", help="辞書の語を一覧にする。--history 語 で、その語の変更の履歴を出す")
     p.add_argument("--genre"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--history", metavar="語")
+    p.add_argument("--scope", **dict(scope, help="その層の語だけを出す（既定は 2 層を重ねた結果）"))
     p = sub.add_parser("export-prh", help="「置き換える」語を prh（textlint）の辞書に書き出す")
     p.add_argument("out")
     a = ap.parse_args(argv)
-    st = Store(a.store)
+    shared = None
+    if a.shared and os.path.realpath(a.shared) != os.path.realpath(a.store):
+        shared = Store(a.shared, "共通")
+    st = Layers(Store(a.store), shared)
     fn = {"check": cmd_check, "extract": cmd_extract, "count": cmd_count, "sources": cmd_sources,
-          "add": cmd_add, "update": cmd_update, "remove": cmd_remove, "list": cmd_list,
-          "export-prh": cmd_export_prh}[a.cmd]
+          "add": cmd_add, "update": cmd_update, "pending": cmd_pending, "remove": cmd_remove, "list": cmd_list,
+          "promote": cmd_promote, "import": cmd_import, "export-prh": cmd_export_prh}[a.cmd]
     try:
         return fn(st, a)
     except Stop as e:
