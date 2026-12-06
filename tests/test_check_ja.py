@@ -283,6 +283,25 @@ class TermsScriptTest(unittest.TestCase):
         self.run_terms("update", "作業窓", "--by", "依頼者", "--reason", "件数で直した語を確かめた")
         self.assertIn("未確認の語はない", self.run_terms("pending", "--unconfirmed", str(self.doc)).stdout)
 
+    def test_compare_pairs_judges_all_pairs_in_one_call(self):
+        self.store.mkdir()
+        (self.store / "counts.tsv").write_text(
+            "語\t参照元\t件数\t日付\n"
+            "作業窓\tqiita\t9\t2026-12-05\n作業窓\tmslearn\t0\t2026-12-05\n"
+            "作業時間\tqiita\t3479\t2026-12-05\n作業時間\tmslearn\t1024\t2026-12-05\n"
+            "管理の足場\tqiita\t3\t2026-12-05\n管理の足場\tmslearn\t0\t2026-12-05\n"
+            "管理環境\tqiita\t560\t2026-12-05\n管理環境\tmslearn\t40\t2026-12-05\n", encoding="utf-8")
+        pairs = self.dir / "pairs.tsv"
+        pairs.write_text("作業窓\t作業時間\n# メモの行は飛ばす\n\n管理の足場\t管理環境\n", encoding="utf-8")
+        r = self.run_terms("compare", "--sources", "qiita,mslearn", "--pairs", str(pairs), "--record")
+        self.assertEqual(r.returncode, 1)                      # 決まらない組がある
+        self.assertIn("作業窓\t直してよい\t作業時間", r.stdout)
+        self.assertIn("管理の足場\t決まらない\t管理環境", r.stdout)
+        self.assertIn("直してよい 1 組、決まらない 1 組", r.stderr)
+        listed = self.run_terms("list").stdout
+        self.assertIn("作業窓\t置き換える\t作業時間", listed)
+        self.assertIn("管理の足場\t要確認\t管理環境", listed)
+
     def test_import_adds_only_new_terms(self):
         sample = self.dir / "sample.tsv"
         sample.write_text("語\t判断\t推奨\tジャンル\t根拠\t決めた人\t日付\n"

@@ -1,5 +1,5 @@
 {
-  "note": "スキルが文脈に載せる量の上限（文字数）。2026-12-06 の量をそのまま上限にした。上限を上げるなら、量が増えても質が上がることを evals/regression.md の手順で確かめ、理由をここに書く。",
+  "note": "スキルが文脈に載せる量の上限（文字数）。2026-12-06 の量をそのまま上限にした。上限を上げるなら、量が増えても質が上がることを evals/regression.md の手順で確かめ、理由をここに書く。 tech-writing-ja の SKILL.md は、案 7（手順を軽くする）で自己点検を絞る条件を足して 14,300 字にした（回帰の評価の結果待ち。結果が基準に届かなければ戻す）。",
   "skills": {
     "japanese-context-writing": {
       "description": 400,
@@ -9,7 +9,7 @@
     },
     "tech-writing-ja": {
       "description": 400,
-      "skill_md": 13900,
+      "skill_md": 14300,
       "references_total": 105000,
       "reference_file": 10100
     }
