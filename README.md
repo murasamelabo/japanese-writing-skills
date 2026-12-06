@@ -30,6 +30,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
       revision/    推敲の候補と採否、例
       research/    判断の根拠にした研究と、読み手の実験
     scripts/check_ja.py、scripts/terms.py（定着しているか迷う語の辞書と、ジャンルごとの参照元での件数）
+    samples/     terms.py の辞書の見本（既定値ではなく、取り込んで使う）
   tech-writing-ja/
     SKILL.md
     references/

@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -128,9 +129,11 @@ class TermsScriptTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_terms(self, *args):
-        return subprocess.run([sys.executable, "-I", str(self.SCRIPT), "--store", str(self.store), *args],
-                              capture_output=True, text=True, encoding="utf-8")
+    def run_terms(self, *args, shared=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("JAPANESE_WRITING_")}
+        extra = ["--shared", str(shared)] if shared else []
+        return subprocess.run([sys.executable, "-I", str(self.SCRIPT), "--store", str(self.store), *extra, *args],
+                              capture_output=True, text=True, encoding="utf-8", env=env)
 
     def test_extract_lists_kanji_compounds_outside_code(self):
         rows = dict((w, int(n)) for n, w in (l.split("\t")[:2] for l in self.run_terms("extract", str(self.doc)).stdout.splitlines()))
@@ -206,3 +209,64 @@ class TermsScriptTest(unittest.TestCase):
         self.assertNotIn("制御面", out)
         self.run_terms("update", "作業窓", "--decision", "replace", "--by", "依頼者")
         self.assertNotIn("ほかに", self.run_terms("pending", str(self.doc)).stdout)
+
+    def test_project_terms_override_shared_terms(self):
+        shared = self.dir / "shared"
+        t = lambda *a: self.run_terms(*a, shared=shared)
+        t("add", "作業窓", "--decision", "replace", "--prefer", "作業時間", "--scope", "shared")
+        t("add", "管理の足場", "--decision", "replace", "--prefer", "管理環境", "--scope", "shared")
+        r = t("add", "作業窓", "--decision", "keep", "--evidence", "この本では残す")
+        self.assertIn("共通の辞書にもある", r.stderr)
+        hits = t("check", str(self.doc)).stdout
+        self.assertNotIn("作業窓", hits)                      # プロジェクトの「残す」が優先
+        self.assertIn("管理の足場", hits)                      # 共通の語はどのプロジェクトにも当たる
+        self.assertIn("作業窓\t残す\t\t\tこの本では残す\t\t", t("list").stdout)
+        self.assertIn("\tプロジェクト", t("list").stdout)
+        # 語のある層を変える。共通にしかない語をプロジェクトの層で変えようとすると、上書きの仕方を示して止まる
+        self.assertIn("（共通）", t("update", "管理の足場", "--prefer", "管理用の環境").stdout)
+        r = t("update", "管理の足場", "--prefer", "管理基盤", "--scope", "project")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("add --scope project", r.stderr)
+        # プロジェクトの語を消すと、共通の判断に戻る
+        t("remove", "作業窓")
+        self.assertIn("作業窓\t置き換える\t作業時間", t("list").stdout)
+        # プロジェクトで決めた語を、共通へ移す
+        t("add", "筋書き", "--decision", "replace", "--prefer", "シナリオ")
+        self.assertIn("共通の辞書へ移した", t("promote", "筋書き").stdout)
+        self.assertIn("筋書き", t("list", "--scope", "shared").stdout)
+        self.assertNotIn("筋書き", t("list", "--scope", "project").stdout)
+        self.assertIn("promote", t("list", "--history", "筋書き").stdout)
+        # 共通の場所を決めていなければ、共通の層は使えない
+        r = self.run_terms("add", "時間割", "--decision", "keep", "--scope", "shared")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("JAPANESE_WRITING_SHARED", r.stderr)
+
+    def test_counts_cache_is_shared_across_projects(self):
+        shared = self.dir / "shared"
+        shared.mkdir()
+        (shared / "counts.tsv").write_text("語\t参照元\t件数\t日付\n作業窓\tqiita\t9\t2026-12-05\n", encoding="utf-8")
+        self.store.mkdir()
+        (self.store / "counts.tsv").write_text("語\t参照元\t件数\t日付\n作業窓\tqiita\t5\t2026-01-01\n", encoding="utf-8")
+        r = self.run_terms("count", "--sources", "qiita", "作業窓", shared=shared)   # キャッシュから返し、外部を引かない
+        self.assertIn("作業窓\t9", r.stdout)
+        self.assertIn("\t5\t", (self.store / "counts.tsv").read_text(encoding="utf-8"))   # プロジェクトには書かない
+        self.assertIn("\t9\t", (shared / "counts.tsv").read_text(encoding="utf-8"))
+
+    def test_import_adds_only_new_terms(self):
+        sample = self.dir / "sample.tsv"
+        sample.write_text("語\t判断\t推奨\tジャンル\t根拠\t決めた人\t日付\n"
+                          "作業窓\treplace\t作業時間\ttech\tQiita 9 対 3,479\t見本の作者\t2026-12-05\n"
+                          "陳情\treplace\t要望\ttech\t\t見本の作者\t2026-12-05\n"
+                          "壊れた行\treplace\t\t\t\t\t\n", encoding="utf-8")
+        self.run_terms("add", "作業窓", "--decision", "keep")
+        out = self.run_terms("import", str(sample)).stdout
+        self.assertIn("取り込んだ：1 語", out)
+        self.assertIn("飛ばした：2 語", out)
+        listed = self.run_terms("list").stdout
+        self.assertIn("作業窓\t残す", listed)                 # 登録済みの語は変えない
+        self.assertIn("陳情\t置き換える\t要望\ttech\t\t見本の作者", listed)
+        self.assertIn("sample.tsv から取り込み", self.run_terms("list", "--history", "陳情").stdout)
+        counts = self.dir / "counts.tsv"
+        counts.write_text("語\t参照元\t件数\t日付\n陳情\tqiita\t40\t2026-12-05\n", encoding="utf-8")
+        self.assertIn("1 件取り込んだ", self.run_terms("import", str(counts)).stdout)
+        self.assertIn("陳情\t40", self.run_terms("count", "--sources", "qiita", "陳情").stdout)
