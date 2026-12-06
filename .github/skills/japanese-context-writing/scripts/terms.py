@@ -14,6 +14,8 @@
   辞書の語を探す:      python -I terms.py check 文書.md
   迷う語の候補を拾う:  python -I terms.py extract 文書.md [--min 2]
   件数を調べる:        python -I terms.py count --genre tech 語1 語2 ...
+  元の語と候補を比べる: python -I terms.py compare --genre tech 符号化 エンコード [--record]（差がはっきりしていれば直してよい。
+                        --record で、直す語は「コーパス」が決めた語として、決まらない語は「要確認」として辞書に書く）
   参照元を見る・決める: python -I terms.py sources [--genre tech] [--confirm tech] [--set tech=qiita,mslearn] [--reset tech]
   決めた語を足す:      python -I terms.py add 作業窓 --decision replace --prefer 作業時間 --genre tech --evidence "Qiita 9 対 3,479" --by 依頼者 [--scope shared]
   登録済みの語を変える: python -I terms.py update 作業窓 --prefer メンテナンス期間 --by 依頼者 --reason "…"（変えたい項目だけ）
@@ -22,6 +24,7 @@
   ほかの辞書を取り込む: python -I terms.py import 見本の terms.tsv [--scope shared]（登録済みの語は飛ばす。counts.tsv も取り込める）
   一覧と履歴:          python -I terms.py list [--genre tech] [--decision replace] [--scope shared] ／ list --history 作業窓
   次に聞く語:          python -I terms.py pending 文書.md ...（要確認の語を出現の多い順に 1 語。--limit で増やす）
+  コーパスで直した語:  python -I terms.py pending --unconfirmed 文書.md ...（依頼者がまだ確かめていない語をすべて出す）
   prh の辞書に書き出す: python -I terms.py export-prh prh.yml
 
 ジャンルごとの参照元は、初めて使うときに利用者に確かめる（count は確かめていないジャンルでは止まる）。
@@ -70,6 +73,9 @@ BCCWJ_LICENSE = ("BCCWJ の語彙表は CC BY-NC-ND 3.0。配布元は「研究�
                  "商用の用途に使えるかは利用者が確かめる。データと索引はリポジトリに入れない（store の .gitignore で除く）。")
 BCCWJ_URL = "https://repository.ninjal.ac.jp/record/3231/files/BCCWJ_frequencylist_luw2_ver1_1.zip"
 DECISIONS = {"replace": "置き換える", "keep": "残す", "ask": "要確認"}
+BY_CORPUS = "コーパス"  # 件数だけで決めた語の「決めた人」。依頼者が確かめるまでは未確認として扱う
+CLEAR_RATIO = 5  # 差がはっきりしている：すべての参照元で、候補がほかの語のこの倍数以上
+CLEAR_MIN = 50   # かつ、すべての参照元で、候補の件数がこの数以上
 
 KANJI_KATA = r"[一-鿿ァ-ヺー々]"  # 漢字、カタカナ、長音、々。「・」は含めない
 COMPOUND = re.compile(rf"{KANJI_KATA}{{3,10}}")
@@ -364,7 +370,8 @@ def q_bccwj(w, st, reg=None):
 ONLINE = {"wikipedia": q_wikipedia, "qiita": q_qiita, "mslearn": q_mslearn}
 
 
-def cmd_count(st, a):
+def resolve_sources(st, a):
+    """--sources か --genre から参照元を決める。確かめていないジャンルと BCCWJ の利用条件では止まる。"""
     cfg = st.config()
     if a.sources:
         srcs = [s.strip() for s in a.sources.split(",") if s.strip()]
@@ -382,37 +389,114 @@ def cmd_count(st, a):
     if any(s.startswith("bccwj") for s in srcs) and not cfg.get("bccwj_license_acknowledged"):
         raise Stop("BCCWJ を使う前に、利用条件を利用者に確かめる。\n" + BCCWJ_LICENSE
                    + "\n確かめたら、BCCWJ を含むジャンルを `sources --confirm` か `sources --set` で記録する。")
+    return srcs
+
+
+def fetch_counts(st, words, srcs, refresh=False, wait=2.0, show=None):
+    """語と参照元ごとの件数（取れなければ「取得できず（…）」の文字列）。キャッシュを先に見る。"""
     cached = st.counts()
-    print("語\t" + "\t".join(srcs))
-    for w in a.words:
-        cells = []
+    out = {}
+    for w in words:
         for s in srcs:
             hit = cached.get((w, s))
-            if hit and not a.refresh:
-                cells.append(f"{hit['件数']}")
+            if hit and not refresh:
+                out[(w, s)] = int(hit["件数"])
                 continue
             base, _, reg = s.partition(":")
-            value = None
             for attempt in range(2):
                 try:
                     value = q_bccwj(w, st, reg or None) if base == "bccwj" else ONLINE[base](w, st)
+                    out[(w, s)] = int(value)
+                    cached[(w, s)] = {"語": w, "参照元": s, "件数": value, "日付": TODAY}
+                    if base != "bccwj":
+                        time.sleep(wait)
                     break
                 except Exception as e:  # ネットワークの拒否、上限、形式の変化
                     if attempt == 1:
-                        cells.append(f"取得できず（{type(e).__name__}）")
+                        out[(w, s)] = f"取得できず（{type(e).__name__}）"
                     else:
-                        time.sleep(a.wait * 3)
-            if value is not None:
-                cells.append(str(value))
-                rec = {"語": w, "参照元": s, "件数": value, "日付": TODAY}
-                cached[(w, s)] = rec
-                if base != "bccwj":
-                    time.sleep(a.wait)
-        print(w + "\t" + "\t".join(cells), flush=True)
+                        time.sleep(wait * 3)
+        if show:
+            show(w, [out[(w, s)] for s in srcs])
     st.save_counts(cached)
+    return out
+
+
+def count_note(st):
     print("件数は、語を含む記事・資料の数の目安。別の意味の用例や機械翻訳も含む。"
           f"キャッシュは {st.home.file('counts.tsv')}（--refresh で取り直す）。", file=sys.stderr)
+
+
+def cmd_count(st, a):
+    srcs = resolve_sources(st, a)
+    print("語\t" + "\t".join(srcs))
+    fetch_counts(st, a.words, srcs, a.refresh, a.wait,
+                 show=lambda w, cells: print(w + "\t" + "\t".join(str(c) for c in cells), flush=True))
+    count_note(st)
     return 0
+
+
+SOURCE_LABELS = {"qiita": "Qiita", "mslearn": "Microsoft Learn", "wikipedia": "ウィキペディア", "bccwj": "BCCWJ"}
+
+
+def evidence_text(word, cand, srcs, res):
+    """「Qiita 2,177 対 15,652、Microsoft Learn 140 対 24,534（エンコード）」の形。"""
+    def f(v):
+        return f"{v:,}" if isinstance(v, int) else "取得できず"
+    parts = []
+    for s in srcs:
+        base, _, reg = s.partition(":")
+        label = SOURCE_LABELS.get(base, base) + (f"（{BCCWJ_REGISTERS.get(reg, reg)}）" if reg else "")
+        parts.append(f"{label} {f(res[(word, s)])} 対 {f(res[(cand, s)])}")
+    return "、".join(parts) + f"（{cand}）"
+
+
+def cmd_compare(st, a):
+    """元の語と候補の件数を比べ、件数だけで直してよいかを判定する。"""
+    srcs = resolve_sources(st, a)
+    words = [a.word] + a.candidates
+    print("語\t" + "\t".join(srcs))
+    res = fetch_counts(st, words, srcs, a.refresh, a.wait,
+                       show=lambda w, cells: print(w + "\t" + "\t".join(str(c) for c in cells), flush=True))
+    count_note(st)
+    winner, reasons = None, []
+    for c in a.candidates:
+        others = [w for w in words if w != c]
+        why = []
+        for s in srcs:
+            v = res[(c, s)]
+            if not isinstance(v, int) or any(not isinstance(res[(o, s)], int) for o in others):
+                why.append(f"{s} の件数を取れなかった")
+            elif v < CLEAR_MIN:
+                why.append(f"{s} で {c} が {CLEAR_MIN} 件未満")
+            elif any(v < CLEAR_RATIO * max(res[(o, s)], 1) for o in others):
+                why.append(f"{s} で {c} がほかの語の {CLEAR_RATIO} 倍未満")
+        if why:
+            reasons.append("、".join(why))
+        else:
+            winner = c
+    best = winner or max(a.candidates, key=lambda c: sum(res[(c, s)] for s in srcs if isinstance(res[(c, s)], int)))
+    evidence = evidence_text(a.word, best, srcs, res)
+    if winner:
+        print(f"判定：差がはっきりしている → {winner}（すべての参照元で、ほかの語の {CLEAR_RATIO} 倍以上、{CLEAR_MIN} 件以上）。"
+              "書き手が直してよい。直した語は、依頼者があとで確かめる（`pending --unconfirmed`）。")
+    else:
+        print(f"判定：決まらない（{'／'.join(reasons)}）。直さずに、要確認として依頼者に確かめる"
+              "（書き手がサブエージェントなら、呼び出し側に返す）。")
+    print(f"根拠：{evidence}")
+    if a.record:
+        s = st.layer(a.scope or "project")
+        terms = load_terms(s)
+        if a.word in terms:
+            print(f"辞書に登録済みのため書かなかった{st.where(s)}：{show(terms[a.word])}。変えるなら update を使う。", file=sys.stderr)
+        else:
+            terms[a.word] = {"語": a.word, "判断": "replace" if winner else "ask", "推奨": best,
+                             "ジャンル": a.genre or "", "根拠": evidence,
+                             "決めた人": BY_CORPUS if winner else "", "日付": TODAY}
+            save_terms(s, terms)
+            log_change(s, "add", a.word, show(terms[a.word]), BY_CORPUS if winner else "", evidence)
+            print(f"辞書に書いた{st.where(s)}：{show(terms[a.word])}")
+    return 0 if winner else 1
 
 
 # ---- 辞書 -----------------------------------------------------------------
@@ -497,6 +581,8 @@ def cmd_update(st, a):
         if v is not None and v != t[col]:
             changes.append(f"{col}：{DECISIONS.get(t[col], t[col]) or '（なし）'} → {DECISIONS.get(v, v) or '（なし）'}")
             t[col] = v
+    if a.by is not None and a.by != t["決めた人"]:  # 件数で直した語を依頼者が確かめた、など
+        changes.append(f"決めた人：{t['決めた人'] or '（なし）'} → {a.by or '（なし）'}")
     if a.rename and a.rename != a.word:
         if a.rename in terms:
             print(f"変えた先の語がすでに登録済み{st.where(s)}：{show(terms[a.rename])}", file=sys.stderr)
@@ -602,6 +688,10 @@ def cmd_import(st, a):
 
 def cmd_pending(st, a):
     """「要確認」の語を、文書での出現の多い順に、1 語ずつ聞ける形で出す。"""
+    if a.unconfirmed:
+        return pending_unconfirmed(st, a)
+    if a.limit is None:
+        a.limit = 1
     asks = [t for t in st.terms().values() if t["判断"] == "ask"]
     if a.genre:
         asks = [t for t in asks if t["ジャンル"] in ("", a.genre)]
@@ -637,6 +727,31 @@ def cmd_pending(st, a):
         print(f"（ほかに {rest} 語。続きは --limit を増やすか、答えを update で記録してから、もう一度実行する）")
     if not found:
         print("「要確認」の語はない。")
+    return 0
+
+
+def pending_unconfirmed(st, a):
+    """コーパスの件数だけで直した語のうち、依頼者がまだ確かめていない語を出す（あとで「このままでよいか」を聞くため）。"""
+    rows = [t for t in st.terms().values() if t["判断"] == "replace" and t["決めた人"] == BY_CORPUS]
+    docs = [body_lines(open(f, encoding="utf-8-sig").read()) for f in a.files]
+    def uses(t):  # 直した後の語の出現。直し残し（元の語）も数える
+        return (sum(l.count(t["推奨"]) for d in docs for l in d) if t["推奨"] else 0,
+                sum(l.count(t["語"]) for d in docs for l in d))
+    rows.sort(key=lambda t: (-uses(t)[0], t["語"]))
+    for t in rows[: a.limit or None]:
+        new, old = uses(t)
+        print(f"語：{t['語']} → {t['推奨']}（件数で直した。依頼者は未確認）")
+        if docs:
+            print(f"出現：直した後の語 {new} 回" + (f"、直していない元の語 {old} 回" if old else ""))
+        print(f"根拠：{t['根拠'] or '（なし）'}")
+        if st.shared:
+            print(f"辞書：{t['出所']}")
+        print("")
+    if rows:
+        print("このままでよい語は `update 語 --by 依頼者 --reason \"件数で直した語を確かめた\"`、"
+              "戻す語は `update 語 --decision keep --by 依頼者`（別の語にするなら --prefer）で記録し、本文も直す。")
+    else:
+        print("件数で直した未確認の語はない。")
     return 0
 
 
@@ -695,6 +810,13 @@ def main(argv=None):
     p = sub.add_parser("count", help="参照元で件数を調べる（キャッシュを先に見る）")
     p.add_argument("words", nargs="+"); p.add_argument("--genre"); p.add_argument("--sources")
     p.add_argument("--refresh", action="store_true"); p.add_argument("--wait", type=float, default=2.0)
+    p = sub.add_parser("compare", help="元の語と候補の件数を比べ、件数だけで直してよいかを判定する（決まらなければ終了コード 1）")
+    p.add_argument("word", help="文書の元の語"); p.add_argument("candidates", nargs="+", help="置き換える候補")
+    p.add_argument("--genre"); p.add_argument("--sources")
+    p.add_argument("--refresh", action="store_true"); p.add_argument("--wait", type=float, default=2.0)
+    p.add_argument("--record", action="store_true",
+                   help="判定を辞書に書く（直す語は決めた人「コーパス」、決まらない語は「要確認」）。登録済みの語は変えない")
+    p.add_argument("--scope", **dict(scope, help="--record で書く層（既定 project）"))
     p = sub.add_parser("sources", help="ジャンルごとの参照元を見る・確かめる・変える")
     p.add_argument("--genre"); p.add_argument("--confirm", action="append")
     p.add_argument("--set", action="append", metavar="GENRE=SRC,SRC"); p.add_argument("--reset", action="append")
@@ -717,7 +839,10 @@ def main(argv=None):
     p.add_argument("file"); p.add_argument("--by")
     p.add_argument("--scope", **dict(scope, help="語を取り込む層（既定 project。件数は共通があれば共通）"))
     p = sub.add_parser("pending", help="「要確認」の語を、文書での出現の多い順に 1 語ずつ出す（利用者に聞くため）")
-    p.add_argument("files", nargs="*"); p.add_argument("--limit", type=int, default=1); p.add_argument("--genre")
+    p.add_argument("files", nargs="*"); p.add_argument("--genre")
+    p.add_argument("--limit", type=int, default=None, help="出す語の数（既定：要確認は 1、--unconfirmed はすべて）")
+    p.add_argument("--unconfirmed", action="store_true",
+                   help="件数だけで直した語（決めた人「コーパス」）のうち、依頼者がまだ確かめていない語を出す")
     p = sub.add_parser("list", help="辞書の語を一覧にする。--history 語 で、その語の変更の履歴を出す")
     p.add_argument("--genre"); p.add_argument("--decision", choices=list(DECISIONS)); p.add_argument("--history", metavar="語")
     p.add_argument("--scope", **dict(scope, help="その層の語だけを出す（既定は 2 層を重ねた結果）"))
@@ -728,7 +853,7 @@ def main(argv=None):
     if a.shared and os.path.realpath(a.shared) != os.path.realpath(a.store):
         shared = Store(a.shared, "共通")
     st = Layers(Store(a.store), shared)
-    fn = {"check": cmd_check, "extract": cmd_extract, "count": cmd_count, "sources": cmd_sources,
+    fn = {"check": cmd_check, "extract": cmd_extract, "count": cmd_count, "compare": cmd_compare, "sources": cmd_sources,
           "add": cmd_add, "update": cmd_update, "pending": cmd_pending, "remove": cmd_remove, "list": cmd_list,
           "promote": cmd_promote, "import": cmd_import, "export-prh": cmd_export_prh}[a.cmd]
     try:
