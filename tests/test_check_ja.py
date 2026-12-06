@@ -252,6 +252,37 @@ class TermsScriptTest(unittest.TestCase):
         self.assertIn("\t5\t", (self.store / "counts.tsv").read_text(encoding="utf-8"))   # プロジェクトには書かない
         self.assertIn("\t9\t", (shared / "counts.tsv").read_text(encoding="utf-8"))
 
+    def test_compare_decides_only_clear_differences_and_unconfirmed_terms_are_listed(self):
+        self.store.mkdir()
+        (self.store / "counts.tsv").write_text(
+            "語\t参照元\t件数\t日付\n"
+            "作業窓\tqiita\t9\t2026-12-05\n作業窓\tmslearn\t0\t2026-12-05\n"
+            "作業時間\tqiita\t3479\t2026-12-05\n作業時間\tmslearn\t1024\t2026-12-05\n"
+            "管理の足場\tqiita\t3\t2026-12-05\n管理の足場\tmslearn\t0\t2026-12-05\n"
+            "管理環境\tqiita\t560\t2026-12-05\n管理環境\tmslearn\t40\t2026-12-05\n", encoding="utf-8")
+        # すべての参照元で 5 倍以上、50 件以上なら、件数だけで直してよい（外部は引かない）
+        r = self.run_terms("compare", "--sources", "qiita,mslearn", "作業窓", "作業時間", "--record")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("差がはっきりしている → 作業時間", r.stdout)
+        self.assertIn("Qiita 9 対 3,479、Microsoft Learn 0 対 1,024（作業時間）", r.stdout)
+        # 一つの参照元で 50 件に届かなければ決めず、要確認として書く
+        r = self.run_terms("compare", "--sources", "qiita,mslearn", "管理の足場", "管理環境", "--record")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("決まらない", r.stdout)
+        listed = self.run_terms("list").stdout
+        self.assertIn("作業窓\t置き換える\t作業時間", listed)
+        self.assertIn("\tコーパス\t", listed)
+        self.assertIn("管理の足場\t要確認\t管理環境", listed)
+        self.assertIn("語：管理の足場", self.run_terms("pending", str(self.doc)).stdout)
+        # 件数で直した語は、依頼者が確かめるまで「未確認」として出る
+        self.doc.write_text("決めた作業時間に収める。作業時間を延ばさない。作業窓が一つ残る。\n", encoding="utf-8")
+        out = self.run_terms("pending", "--unconfirmed", str(self.doc)).stdout
+        self.assertIn("語：作業窓 → 作業時間（件数で直した。依頼者は未確認）", out)
+        self.assertIn("直した後の語 2 回、直していない元の語 1 回", out)
+        self.assertNotIn("管理の足場", out)
+        self.run_terms("update", "作業窓", "--by", "依頼者", "--reason", "件数で直した語を確かめた")
+        self.assertIn("未確認の語はない", self.run_terms("pending", "--unconfirmed", str(self.doc)).stdout)
+
     def test_import_adds_only_new_terms(self):
         sample = self.dir / "sample.tsv"
         sample.write_text("語\t判断\t推奨\tジャンル\t根拠\t決めた人\t日付\n"
