@@ -11,10 +11,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
 
 2 つは併せて使う前提です。技術文書では、構成・事実・図・手順・レビューを tech-writing-ja が、言い回しの細かな判断を japanese-context-writing が受け持ちます。点検スクリプトは、日本語全般の候補を `check_ja.py`、技術文書に固有の候補を `check-tech-writing.mjs` が見ます。
 
-ほかのリポジトリにある関連のスキル（このリポジトリには入れていません）：
-
-- `japanese-editing`、`tech-deck-ja` ほか：スライドの構成と推敲（[murasamelabo/AISlide](https://github.com/murasamelabo/AISlide) の `.github/skills/`）
-- `yomiyasu`：AI が書いた日本語の推敲（[nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)、MIT）
+2 つのスキルは、ほかのリポジトリのスキルに頼らず、このリポジトリだけで使えます。
 
 ## 構成
 
@@ -102,5 +99,4 @@ python -m unittest discover -s tests
 - japanese-context-writing の `description` は 384 字（1,110 バイト）。バイト数で数えるハーネスに備えて短くするか確かめる。
 - tech-writing-ja の参照資料とレビューの手引きの例は、Active Directory の技術書から取ったものが多い。ほかの分野の例を足し、ほかの分野の技術文書で使って確かめる（略語の自動検出 `--acronyms auto`、プロファイルのひな形）。
 - 読み手の実験は、書き手本人 1 人の結果である。ほかの読み手で確かめる。
-- AISlide の `japanese-editing` の参照資料 `document-editing.md` と、このリポジトリの 2 つのスキルの内容をそろえ続ける方法を決める。
 - 名前を出したときだけ使う `japanese-writing` と、同じ名前で日本語なら常に使う版がハーネスに同時に出ていて、japanese-context-writing と役割が重なる。どれを使うかを決める。
