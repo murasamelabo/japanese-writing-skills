@@ -14,7 +14,7 @@
   辞書の語を探す:      python -I terms.py check 文書.md
   迷う語の候補を拾う:  python -I terms.py extract 文書.md [--min 2]
   件数を調べる:        python -I terms.py count --genre tech 語1 語2 ...
-  元の語と候補を比べる: python -I terms.py compare --genre tech 符号化 エンコード [--record]（差がはっきりしていれば直してよい。
+  元の語と候補を比べる: python -I terms.py compare --genre tech 符号化 エンコード [--record]、まとめて比べるなら compare --pairs 組.tsv（差がはっきりしていれば直してよい。
                         --record で、直す語は「コーパス」が決めた語として、決まらない語は「要確認」として辞書に書く）
   参照元を見る・決める: python -I terms.py sources [--genre tech] [--confirm tech] [--set tech=qiita,mslearn] [--reset tech]
   決めた語を足す:      python -I terms.py add 作業窓 --decision replace --prefer 作業時間 --genre tech --evidence "Qiita 9 対 3,479" --by 依頼者 [--scope shared]
@@ -451,16 +451,11 @@ def evidence_text(word, cand, srcs, res):
     return "、".join(parts) + f"（{cand}）"
 
 
-def cmd_compare(st, a):
-    """元の語と候補の件数を比べ、件数だけで直してよいかを判定する。"""
-    srcs = resolve_sources(st, a)
-    words = [a.word] + a.candidates
-    print("語\t" + "\t".join(srcs))
-    res = fetch_counts(st, words, srcs, a.refresh, a.wait,
-                       show=lambda w, cells: print(w + "\t" + "\t".join(str(c) for c in cells), flush=True))
-    count_note(st)
+def judge(word, candidates, srcs, res):
+    """件数だけで直してよい候補（なければ None）と、決まらない理由、いちばん多い候補、根拠の文を返す。"""
+    words = [word] + candidates
     winner, reasons = None, []
-    for c in a.candidates:
+    for c in candidates:
         others = [w for w in words if w != c]
         why = []
         for s in srcs:
@@ -475,28 +470,77 @@ def cmd_compare(st, a):
             reasons.append("、".join(why))
         else:
             winner = c
-    best = winner or max(a.candidates, key=lambda c: sum(res[(c, s)] for s in srcs if isinstance(res[(c, s)], int)))
-    evidence = evidence_text(a.word, best, srcs, res)
-    if winner:
-        print(f"判定：差がはっきりしている → {winner}（すべての参照元で、ほかの語の {CLEAR_RATIO} 倍以上、{CLEAR_MIN} 件以上）。"
-              "書き手が直してよい。直した語は、依頼者があとで確かめる（`pending --unconfirmed`）。")
+    best = winner or max(candidates, key=lambda c: sum(res[(c, s)] for s in srcs if isinstance(res[(c, s)], int)))
+    return winner, reasons, best, evidence_text(word, best, srcs, res)
+
+
+def record_judgment(st, a, word, winner, best, evidence):
+    s = st.layer(a.scope or "project")
+    terms = load_terms(s)
+    if word in terms:
+        print(f"辞書に登録済みのため書かなかった{st.where(s)}：{show(terms[word])}。変えるなら update を使う。", file=sys.stderr)
+        return
+    terms[word] = {"語": word, "判断": "replace" if winner else "ask", "推奨": best,
+                   "ジャンル": a.genre or "", "根拠": evidence,
+                   "決めた人": BY_CORPUS if winner else "", "日付": TODAY}
+    save_terms(s, terms)
+    log_change(s, "add", word, show(terms[word]), BY_CORPUS if winner else "", evidence)
+    print(f"辞書に書いた{st.where(s)}：{show(terms[word])}")
+
+
+def read_pairs(path):
+    """1 行に「元の語<TAB>候補<TAB>候補…」。空の行と # で始まる行は飛ばす。"""
+    pairs = []
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            cols = [c.strip() for c in line.rstrip("\n").split("\t") if c.strip()]
+            if cols and not cols[0].startswith("#"):
+                if len(cols) < 2:
+                    raise SystemExit(f"候補のない行：{line.strip()}（元の語<TAB>候補 の形で書く）")
+                pairs.append((cols[0], cols[1:]))
+    return pairs
+
+
+def cmd_compare(st, a):
+    """元の語と候補の件数を比べ、件数だけで直してよいかを判定する。--pairs なら、組をまとめて 1 回で判定する。"""
+    if a.pairs:
+        if a.word:
+            raise SystemExit("--pairs を使うときは、語を引数に書かない")
+        pairs = read_pairs(a.pairs)
+    elif a.word and a.candidates:
+        pairs = [(a.word, a.candidates)]
     else:
-        print(f"判定：決まらない（{'／'.join(reasons)}）。直さずに、要確認として依頼者に確かめる"
-              "（書き手がサブエージェントなら、呼び出し側に返す）。")
-    print(f"根拠：{evidence}")
-    if a.record:
-        s = st.layer(a.scope or "project")
-        terms = load_terms(s)
-        if a.word in terms:
-            print(f"辞書に登録済みのため書かなかった{st.where(s)}：{show(terms[a.word])}。変えるなら update を使う。", file=sys.stderr)
+        raise SystemExit("元の語と候補を書くか、--pairs で組のファイルを渡す")
+    srcs = resolve_sources(st, a)
+    words = list(dict.fromkeys(w for word, cands in pairs for w in [word] + cands))
+    single = not a.pairs
+    if single:
+        print("語\t" + "\t".join(srcs))
+    res = fetch_counts(st, words, srcs, a.refresh, a.wait,
+                       show=(lambda w, cells: print(w + "\t" + "\t".join(str(c) for c in cells), flush=True)) if single else None)
+    count_note(st)
+    undecided = 0
+    if not single:
+        print("元の語\t判定\t候補\t根拠")
+    for word, cands in pairs:
+        winner, reasons, best, evidence = judge(word, cands, srcs, res)
+        undecided += winner is None
+        if single:
+            if winner:
+                print(f"判定：差がはっきりしている → {winner}（すべての参照元で、ほかの語の {CLEAR_RATIO} 倍以上、{CLEAR_MIN} 件以上）。"
+                      "書き手が直してよい。直した語は、依頼者があとで確かめる（`pending --unconfirmed`）。")
+            else:
+                print(f"判定：決まらない（{'／'.join(reasons)}）。直さずに、要確認として依頼者に確かめる"
+                      "（書き手がサブエージェントなら、呼び出し側に返す）。")
+            print(f"根拠：{evidence}")
         else:
-            terms[a.word] = {"語": a.word, "判断": "replace" if winner else "ask", "推奨": best,
-                             "ジャンル": a.genre or "", "根拠": evidence,
-                             "決めた人": BY_CORPUS if winner else "", "日付": TODAY}
-            save_terms(s, terms)
-            log_change(s, "add", a.word, show(terms[a.word]), BY_CORPUS if winner else "", evidence)
-            print(f"辞書に書いた{st.where(s)}：{show(terms[a.word])}")
-    return 0 if winner else 1
+            print(f"{word}\t{'直してよい' if winner else '決まらない'}\t{best}\t{evidence}")
+        if a.record:
+            record_judgment(st, a, word, winner, best, evidence)
+    if not single:
+        print(f"直してよい {len(pairs) - undecided} 組、決まらない {undecided} 組。直してよい語だけを直し、"
+              "決まらない語は直さずに依頼者に確かめる（書き手がサブエージェントなら、呼び出し側に返す）。", file=sys.stderr)
+    return 1 if undecided else 0
 
 
 # ---- 辞書 -----------------------------------------------------------------
@@ -811,7 +855,8 @@ def main(argv=None):
     p.add_argument("words", nargs="+"); p.add_argument("--genre"); p.add_argument("--sources")
     p.add_argument("--refresh", action="store_true"); p.add_argument("--wait", type=float, default=2.0)
     p = sub.add_parser("compare", help="元の語と候補の件数を比べ、件数だけで直してよいかを判定する（決まらなければ終了コード 1）")
-    p.add_argument("word", help="文書の元の語"); p.add_argument("candidates", nargs="+", help="置き換える候補")
+    p.add_argument("word", nargs="?", help="文書の元の語"); p.add_argument("candidates", nargs="*", help="置き換える候補")
+    p.add_argument("--pairs", metavar="FILE", help="1 行に「元の語<TAB>候補<TAB>候補…」を並べたファイル。組をまとめて 1 回で判定する")
     p.add_argument("--genre"); p.add_argument("--sources")
     p.add_argument("--refresh", action="store_true"); p.add_argument("--wait", type=float, default=2.0)
     p.add_argument("--record", action="store_true",

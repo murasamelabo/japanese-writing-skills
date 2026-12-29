@@ -11,10 +11,7 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
 
 2 つは併せて使う前提です。技術文書では、構成・事実・図・手順・レビューを tech-writing-ja が、言い回しの細かな判断を japanese-context-writing が受け持ちます。点検スクリプトは、日本語全般の候補を `check_ja.py`、技術文書に固有の候補を `check-tech-writing.mjs` が見ます。
 
-ほかのリポジトリにある関連のスキル（このリポジトリには入れていません）：
-
-- `japanese-editing`、`tech-deck-ja` ほか：スライドの構成と推敲（[murasamelabo/AISlide](https://github.com/murasamelabo/AISlide) の `.github/skills/`）
-- `yomiyasu`：AI が書いた日本語の推敲（[nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)、MIT）
+2 つのスキルは、ほかのリポジトリのスキルに頼らず、このリポジトリだけで使えます。
 
 ## 構成
 
@@ -28,7 +25,6 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
       design/      文書の設計（5 つの軸と 24 の型の索引）、書き手と読み手の関係、形式・媒体（スライド、媒体）、組み立て
       language/    語、類義語、文法、立場、敬語と対人配慮、受け手への伝わり方
       revision/    推敲の候補と採否、例
-      research/    判断の根拠にした研究と、読み手の実験
     scripts/check_ja.py、scripts/terms.py（定着しているか迷う語の辞書と、ジャンルごとの参照元での件数）
     samples/     terms.py の辞書の見本（既定値ではなく、取り込んで使う）
   tech-writing-ja/
@@ -40,10 +36,14 @@ AI のエージェント（Claude Code、GitHub Copilot など）で、日本語
       briefs/timing/     いつ頼むかの依頼文（書き上げ直後、修正後の確認）
       briefs/viewpoint/  何を見るかの依頼文（技術、日本語、手順、構成、図とリンク）
     templates/、scripts/
+docs/research/                  判断の根拠にした研究の記録（文章を書くときには読まないので、スキルの外に置いています）
+tools/skill_size.py            スキルが文脈に載せる量を、載る時機ごとに数える（上限は tools/skill-budget.json）
 evals/                          スキルあり／なしの比較の記録（当時のパスのまま残しています）
+  regression.md                 スキルを軽くする変更で質が落ちていないかを確かめる手順（briefs/ に依頼文のひな形）
 tests/
   test_check_ja.py             check_ja.py のテスト
   test_tech_writing_scripts.py tech-writing-ja のスクリプトの動作確認
+  test_skill_size.py           スキルの量が上限の内にあるかの検査
 ```
 
 文書の型（報告書、ブログなど）、形式（スライドなど）、書き手と読み手の関係（上位者に宛てるなど）は別の軸です。型の資料には型に固有のことだけを書き、形式と関係で決まることは、それぞれの資料に任せます。
@@ -99,5 +99,4 @@ python -m unittest discover -s tests
 - japanese-context-writing の `description` は 384 字（1,110 バイト）。バイト数で数えるハーネスに備えて短くするか確かめる。
 - tech-writing-ja の参照資料とレビューの手引きの例は、Active Directory の技術書から取ったものが多い。ほかの分野の例を足し、ほかの分野の技術文書で使って確かめる（略語の自動検出 `--acronyms auto`、プロファイルのひな形）。
 - 読み手の実験は、書き手本人 1 人の結果である。ほかの読み手で確かめる。
-- AISlide の `japanese-editing` の参照資料 `document-editing.md` と、このリポジトリの 2 つのスキルの内容をそろえ続ける方法を決める。
 - 名前を出したときだけ使う `japanese-writing` と、同じ名前で日本語なら常に使う版がハーネスに同時に出ていて、japanese-context-writing と役割が重なる。どれを使うかを決める。

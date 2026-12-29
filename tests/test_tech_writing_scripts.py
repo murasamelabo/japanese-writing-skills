@@ -64,6 +64,7 @@ class TechWritingScripts(unittest.TestCase):
 
     def test_doc_stats_reports_format_numbers_and_candidates(self):
         out = self.py("doc_stats.py", str(self.doc))
+        self.assertRegex(out, r"chars: \d+")  # 文字数（バイト数ではない）
         self.assertIn("BOM: True", out)
         self.assertIn("LF-only lines: 0", out)
         self.assertIn("unused [2]", out)

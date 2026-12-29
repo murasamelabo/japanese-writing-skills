@@ -52,7 +52,9 @@ def main():
     if cfg_path:
         print(f"config: {cfg_path}")
     lines, anchors, headings = parse(path)
-    print(f"lines: {len(lines)}  headings: {len(headings)}")
+    chars = len(raw.decode("utf-8-sig", errors="replace").replace("\r\n", "\n"))
+    # 文字数（Unicode の文字）。wc -m は C ロケールではバイト数を返すので、報告にはこの値を使う
+    print(f"lines: {len(lines)}  chars: {chars}  headings: {len(headings)}")
     parts = {}
     for lvl, text, ln in headings:
         n, _ = head_num(text)
