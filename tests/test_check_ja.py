@@ -29,6 +29,11 @@ class CheckDraftTests(unittest.TestCase):
         self.assertEqual([(f.line, f.text) for f in findings], [(1, "お読みになられ"), (2, "おっしゃられ")])
         self.assertEqual(check_ja.check("お伺いします。先生はお読みになっていらっしゃいます。"), [])
 
+    def test_humble_form_for_the_reader(self):
+        findings = check_ja.check("詳しくは受付で伺ってください。")
+        self.assertEqual([(f.line, f.category, f.text) for f in findings], [(1, "敬語の向き", "伺ってください")])
+        self.assertEqual(check_ja.check("明日、御社に伺います。"), [])
+
     def test_ending_runs_stop_at_separators(self):
         lines = "資料を作成します。\n明日送付します。\nその後に確認します。"
         findings = check_ja.check(lines)
@@ -105,6 +110,172 @@ class CheckDraftTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("本文を読み込めません", result.stderr)
             self.assertEqual(result.stdout, "")
+
+
+NATURAL_MAIL = """株式会社青葉製作所
+営業部 森田様
+
+お世話になっております。北斗商事の西村です。
+
+先日お送りいただいたお見積もりを拝見しました。
+納期について 1 点、ご相談があります。
+
+当初 3 月 10 日の納品でお願いしていましたが、社内の検収の都合で、
+3 月 5 日までに受け取れると助かります。
+前倒しが難しい場合は、その旨だけでもお知らせいただけますか。
+
+お手数をおかけしますが、よろしくお願いいたします。
+"""
+
+
+class MediumCheckTests(unittest.TestCase):
+    """--medium を指定したときに足す点検。"""
+
+    def found(self, text, medium="doc"):
+        return [(f.category, f.text) for f in check_ja.check(text, medium=medium)]
+
+    def has(self, text, category, medium="doc"):
+        return any(c == category for c, _ in self.found(text, medium))
+
+    def test_added_checks_do_not_run_without_medium(self):
+        text = (
+            "この機能を使うと保存することができます。\n"
+            "明日までに対応できるかなと思います。\n"
+            "詳しくは受付で伺ってください。\n"
+            "**重要** ご確認ください。"
+        )
+        # 「伺ってください」は既定の点検でも拾う。ほかの 3 行は --medium のときだけ。
+        self.assertEqual([(f.category, f.text) for f in check_ja.check(text)], [("敬語の向き", "伺ってください")])
+        self.assertEqual(
+            self.found(text, "mail"),
+            [("翻訳調", "ことができ"), ("ぼかし", "かなと思い"), ("敬語の向き", "伺ってください"), ("体裁", "太字1か所")],
+        )
+
+    def test_same_place_is_reported_once(self):
+        # 既定の点検と同じことを見るものは、既定の点検が拾った箇所では出さない
+        self.assertEqual(self.found("部長がお読みになられました。"), [("敬語の形", "お読みになられ")])
+        self.assertEqual(self.found("先生がご覧になられました。"), [("敬語の形", "ご覧になられ")])
+        self.assertEqual(self.found("担当者が内容の確認を行います。"), [("機能動詞の候補", "確認を行い")])
+        self.assertEqual(self.found("設定変更を行います。"), [("機能動詞の候補", "変更を行い")])
+        self.assertEqual(
+            self.found("ご連絡させていただきます。資料を送付させていただきます。後日お電話させていただきます。"),
+            [("文末", "「だきます」が3文連続"), ("敬語の繰り返し", "「させていただく」3回")],
+        )
+        self.assertEqual(self.found("あると思います。\nあると思います。\nあると思います。"), [("文末", "「あると思います」が3文連続")])
+
+    def test_double_honorific(self):
+        self.assertTrue(self.has("先生がご出席になられました。", "敬語の形"))
+        self.assertTrue(self.has("料理を召し上がられました。", "敬語の形"))
+        self.assertTrue(self.has("資料を拝見させていただきました。", "敬語の形"))
+        self.assertFalse(self.has("先生はお読みになっていらっしゃいます。", "敬語の形"))
+
+    def test_humble_form_for_addressee(self):
+        self.assertTrue(self.has("こちらの窓口はどなたでもご利用できます。", "敬語の向き"))
+        self.assertTrue(self.has("内容をご確認してください。", "敬語の向き"))
+        self.assertTrue(self.has("詳しくは受付で伺ってください。", "敬語の向き"))
+        self.assertTrue(self.has("受付でお待ちしてください。", "敬語の向き"))
+        self.assertTrue(self.has("先生もこの店をよくご利用されますか。", "敬語の形"))
+        self.assertFalse(self.has("お茶にしてください。", "敬語の向き"))
+
+    def test_sa_insertion(self):
+        self.assertTrue(self.has("資料を読まさせていただきました。", "敬語の形"))
+        self.assertTrue(self.has("少し話ささせてください。", "敬語の形"))
+        self.assertFalse(self.has("内容を確認させていただきます。", "敬語の形"))
+        self.assertFalse(self.has("先に帰らせていただきます。", "敬語の形"))
+
+    def test_sasete_itadaku_repeated(self):
+        text = "ご連絡させていただきます。資料を送付させていただきます。後日お電話させていただきます。"
+        self.assertTrue(self.has(text, "敬語の繰り返し"))
+        self.assertFalse(self.has("本日は休業させていただきます。", "敬語の繰り返し"))
+
+    def test_same_ending_three_times(self):
+        self.assertTrue(self.has("資料を作成します。明日送付します。その後に確認します。", "文末"))
+        self.assertFalse(self.has("資料を作成しました。明日お送りします。ご確認いただけますか。", "文末"))
+
+    def test_translationese_and_stretched_verb(self):
+        self.assertTrue(self.has("この機能を使うと保存することができます。", "翻訳調"))
+        self.assertTrue(self.has("彼女は会議に出ました。", "翻訳調"))
+        self.assertTrue(self.has("この仕組みが共有を可能にします。", "翻訳調"))
+        self.assertEqual(self.found("担当者が調理を行います。"), [("機能動詞の候補", "調理を行い")])
+
+    def test_hedge_on_own_action(self):
+        self.assertTrue(self.has("明日までに対応できるかなと思います。", "ぼかし"))
+        self.assertTrue(self.has("あると思います。いると思います。できると思います。", "ぼかし"))
+
+    def test_situational_expressions(self):
+        self.assertEqual(self.found("書類のほうをお送りします。", "mail"), [("場面しだいの表現", "のほうを")])
+        self.assertFalse(self.has("そのほうが早いです。", "場面しだいの表現", "mail"))
+        self.assertTrue(self.has("こちらが新しい担当になります。", "場面しだいの表現", "mail"))
+        self.assertFalse(self.has("こちらで確認することになります。", "場面しだいの表現", "mail"))
+
+    def test_markdown_in_mail_and_chat(self):
+        self.assertTrue(self.has("**重要** ご確認ください。", "体裁", medium="mail"))
+        self.assertTrue(self.has("# 件名\nご確認ください。", "体裁", medium="chat"))
+        self.assertFalse(self.has("ご確認ください。", "体裁", medium="mail"))
+        self.assertFalse(self.has("**重要** ご確認ください。", "体裁", medium="doc"))
+        self.assertFalse(self.has("```\n**コードの中**\n```\nご確認ください。", "体裁", medium="mail"))
+
+    def test_layout_by_medium(self):
+        bold = "**一**、**二**、**三**、**四**を見ます。"
+        self.assertEqual(self.found(bold, "doc"), [("体裁", "太字4か所")])
+        excited = "結果は良好でした！\n次も頑張ります！\nよろしくお願いします！"
+        self.assertEqual(self.found(excited, "mail"), [("体裁", "感嘆符3個")])
+        self.assertEqual(self.found(excited, "chat"), [])
+        self.assertTrue(self.has("終わった——と思った。", "体裁"))
+
+    def test_mixed_style(self):
+        text = "仕様を変更しました。影響は次のとおりです。確認をお願いします。これは重大だ。対応が必要である。"
+        self.assertEqual(self.found(text), [("文体の混在", "敬体3文・常体2文")])
+
+    def test_long_sentence_and_no_chain(self):
+        commas = "先日お送りした資料について、" + "内容を確認したところ、" * 6 + "修正が必要でした。"
+        self.assertEqual([c for c, _ in self.found(commas)], ["読点の多い文"])
+        long = "先日お送りした資料について、" + "内容を確認したところ、" * 9 + "修正が必要でした。"
+        (category, text), = self.found(long)
+        self.assertEqual((category, text.split("：")[0]), ("長い文", "122字・読点10個"))
+        self.assertEqual(self.found(long, "doc"), self.found(long, "mail"))
+        self.assertEqual([f.category for f in check_ja.check(long, long_limit=150, medium="doc")], ["読点の多い文"])
+        self.assertTrue(self.has("弊社のサービスの利用者の情報の管理を見直します。", "文のつなぎ"))
+        self.assertTrue(self.has("確認しましたが、問題はありませんが、念のため再起動します。", "文のつなぎ"))
+
+    def test_register_mix(self):
+        self.assertTrue(self.has("本日はご多忙のところ誠にありがとうございます。何卒ちょっとだけお時間をください。", "語の硬さ"))
+        self.assertFalse(self.has("そのことかと存じます。本日は何卒精いっぱい努めます。", "語の硬さ", "mail"))
+
+    def test_filler_and_boilerplate(self):
+        self.assertEqual(
+            self.found("以下にまとめると、いかがでしたか。"),
+            [("定型の前置き・結び", "「以下にまとめ」"), ("定型の前置き・結び", "「いかがでしたか」")],
+        )
+        self.assertTrue(self.has("さまざまな方法があります。\nさまざまな場面で使えます。", "中身の薄い語"))
+        self.assertFalse(self.has("さまざまな方法があります。", "中身の薄い語"))
+
+    def test_natural_mail_has_no_findings(self):
+        for medium in (None, "mail", "chat", "doc"):
+            self.assertEqual(check_ja.check(NATURAL_MAIL, medium=medium), [], medium)
+
+    def test_own_action_humble_is_reported_as_candidate_only(self):
+        # 「ご案内できます」は自分の行為なら正しい。候補としては出るが、助言がその旨を述べる。
+        findings = check_ja.check("明日の午後であればご案内できます。", medium="mail")
+        self.assertTrue(findings and "自分の行為" in findings[0].advice)
+
+    def test_cli_medium_json_and_summary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "mail.txt"
+            path.write_text("**重要** ご確認ください。\n詳しくは受付で伺ってください。\n", encoding="utf-8")
+            run = lambda *args: subprocess.run(
+                [sys.executable, "-X", "utf8", "-B", str(SCRIPT), *args, str(path)],
+                capture_output=True, encoding="utf-8", check=True,
+            ).stdout
+            self.assertEqual([(f["line"], f["category"]) for f in json.loads(run("--json"))], [(2, "敬語の向き")])
+            found = json.loads(run("--json", "--medium", "mail"))
+            self.assertEqual([(f["line"], f["category"]) for f in found], [(1, "体裁"), (2, "敬語の向き")])
+            self.assertIn("- 体裁: 1件", run("--summary", "--medium", "mail"))
+            bad = subprocess.run(
+                [sys.executable, "-X", "utf8", "-B", str(SCRIPT), "--medium", "fax", str(path)],
+                capture_output=True, encoding="utf-8",
+            )
+            self.assertEqual(bad.returncode, 2)
 
 
 if __name__ == "__main__":
